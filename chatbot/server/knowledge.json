@@ -1,0 +1,108 @@
+{
+  "empresa": "Soluciones Gráficas",
+  "descripcion": "Taller integral de cartelería, corpóreos, corte láser, neón LED, banners y trofeos.",
+  "categorias": {
+    "banner": {
+      "nombre": "1. Banners y Displays Portátiles",
+      "terminos_busqueda": [
+        "banner", "banners", "rollup", "roll up", "portabanner", "display",
+        "stand", "feria", "exposicion", "lona comercial", "autoenrollable"
+      ],
+      "materiales": [
+        "Lona Frontlight mate 510g (antirreflejo para fotos y cámaras)",
+        "Mecanismo autoenrollable roll-up de aluminio anodizado",
+        "Estructura doble pie de apoyo y bolso acolchado de transporte"
+      ],
+      "medidas_estandar": "85x200 cm, 90x200 cm, 100x200 cm, 120x200 cm",
+      "preguntas_clave": [
+        "¿Buscás estructura tipo Roll-up autoenrollable o portabanner X / doble pie?",
+        "¿Qué medida de ancho x alto necesitás (ej: 85x200 cm)?",
+        "¿Ya contás con el diseño en PDF/Illustrator listo para imprimir?"
+      ]
+    },
+    "corporeo": {
+      "nombre": "2. Letras Corpóreas (Relieve 3D y Cartelería Iluminada)",
+      "terminos_busqueda": [
+        "corporeo", "corpóreo", "corporeas", "corpóreas", "letras corporeas",
+        "letras 3d", "relieve", "huecas", "halo led", "retroiluminado", "cajon",
+        "polifan", "polifán", "chapa", "acrilico", "fachada"
+      ],
+      "regla_oro_ubicacion": {
+        "interior": "Polifán (alta densidad EPS) pintado o con frente de acrílico. Liviano, económico y terminación impecable para oficinas y recepciones.",
+        "exterior": "Chapa galvanizada esmaltada o Acrílico con módulos LED perimetrales (IP65 resistente a lluvia y sol). No se deforma con el calor ni granizo."
+      },
+      "iluminacion": "Retroiluminación indirecta Halo LED (cálida, neutra o RGB) o iluminación frontal translúcida con acrílico.",
+      "preguntas_clave": [
+        "¿Va a colocarse en interior (recepción/oficina) o en exterior (fachada a la calle)?",
+        "¿Qué medida aproximada de frente o altura de letras tenés pensada?",
+        "¿Preferís que lleve iluminación con luz LED cálida o blanca indirecta?"
+      ]
+    },
+    "laser": {
+      "nombre": "3. Grabado y Corte Láser (Placas y Señalética)",
+      "terminos_busqueda": [
+        "laser", "láser", "corte laser", "grabado laser", "placa", "placas",
+        "consultorio", "estudio", "distanciadores", "acrilico cristal",
+        "placa identificatoria", "escribania", "senaletica"
+      ],
+      "materiales_aptos": [
+        "Acrílico cristal de 5 a 10 mm con cantos pulidos al fuego",
+        "Acrílico bicapa (grabado contrastado bicolor)",
+        "Madera MDF / Guatambú / Paraíso multilaminado",
+        "Alto impacto (PAI)"
+      ],
+      "restriccion_tecnica": "El láser NO corta metales ni PVC (por emanación de cloro tóxico). Para metales se graba o utiliza chapa anodizada.",
+      "fijaciones": "4 distanciadores cilíndricos de acero inoxidable cromados para montaje flotante sobre pared.",
+      "preguntas_clave": [
+        "¿Buscás acrílico cristal transparente con distanciadores o base combinada de madera?",
+        "¿Qué dimensiones aproximadas tiene la placa (ej: 30x20 cm, 40x30 cm)?",
+        "¿Tenés el logo o textos vectorizados en curvas (AI, CDR o PDF)?"
+      ]
+    },
+    "neon": {
+      "nombre": "4. Carteles de Neón LED",
+      "terminos_busqueda": [
+        "neon", "neón", "neon led", "neones", "tubos de luz", "cartel luminoso",
+        "vidriera", "luz de neon", "frase neon", "logo neon"
+      ],
+      "caracteristicas": [
+        "Manguera flexible de silicona con Neón LED 12V de alto rendimiento",
+        "Base de acrílico cristal transparente de 4 a 6 mm ruteada al contorno",
+        "Fuente conmutada 12V de bajo consumo (segura al tacto, sin alta tensión de gas)",
+        "Variedad de colores: blanco cálido, blanco frío, rojo, azul, verde, rosa, ámbar, violeta"
+      ],
+      "aplicaciones": "Cartelería para bares, locales comerciales, kioskos, eventos, fondos de streaming y ambientación.",
+      "preguntas_clave": [
+        "¿Qué frase, palabra o logo te gustaría armar en Neón LED?",
+        "¿Qué colores de iluminación preferís?",
+        "¿Qué tamaño aproximado tenés disponible en la pared o vidriera?"
+      ]
+    },
+    "premio": {
+      "nombre": "5. Trofeos y Premiaciones",
+      "terminos_busqueda": [
+        "premio", "premios", "trofeo", "trofeos", "plaqueta", "plaquetas",
+        "homenaje", "reconocimiento", "premiacion", "premiaciones", "medalla"
+      ],
+      "materiales": [
+        "Acrílico cristal de 8mm a 15mm biselado y cortado con formas especiales",
+        "Bases pesadas encastradas en acrílico de color o madera maciza lustrada",
+        "Grabado láser milimétrico bajo relieve (inalterable)",
+        "Chapa de aluminio anodizado dorada o plateada para leyendas institucionales"
+      ],
+      "preguntas_clave": [
+        "¿Qué cantidad aproximada de trofeos o plaquetas necesitás?",
+        "¿Para qué fecha es el evento o premiación?",
+        "¿Lleva nombres individuales distintos en cada uno o el mismo diseño para todos?"
+      ]
+    }
+  },
+  "requisitos_archivos": {
+    "formatos": "Archivos vectorizados en PDF en curvas, Adobe Illustrator (.AI), Corel Draw (.CDR) o CAD/DXF para corte láser. Para lonas: CMYK a 150 DPI a escala real."
+  },
+  "politicas_servicio": {
+    "presupuestos": "Todos los trabajos se cotizan a medida según dimensiones, materiales y tipo de colocación.",
+    "colocacion": "Realizamos colocaciones con cuadrilla especializada en altura y montaje sobre vía pública.",
+    "envios": "Envíos a todo el país o retiro por taller."
+  }
+}

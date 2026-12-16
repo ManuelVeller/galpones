@@ -1,0 +1,57 @@
+[
+  {
+    "id": "obra-banner-rollup",
+    "categoria": "banner",
+    "subtipo": "rollup",
+    "titulo": "Banner Roll-Up Comercial Autoenrollable",
+    "ubicacion": "Punto de Venta • Ferias y Exposiciones",
+    "material": "Lona Frontlight mate 510g montada en estructura roll-up de aluminio anodizado con bolso de transporte",
+    "descripcion": "Display autoportante y retráctil de armado en 30 segundos. Impresión en alta definición resistente a pliegues y traslados continuos.",
+    "imageUrl": "/trabajos/banner.jpg",
+    "badge": "1. Banner • Roll-Up Portátil"
+  },
+  {
+    "id": "obra-corporeo-tribeca",
+    "categoria": "corporeo",
+    "subtipo": "halo_led",
+    "titulo": "Letras Corpóreas Retroiluminadas con Halo LED Cálido",
+    "ubicacion": "Fachada Comercial • Tribeca Lounge Restó",
+    "material": "Letras cajón en chapa/acrílico negro con separación flotante y módulos LED perimetrales cálidos",
+    "descripcion": "Cartel volumétrico 3D de máxima jerarquía visual. Iluminación halo backlight difusa proyectada hacia el fondo de pared.",
+    "imageUrl": "/trabajos/corporeo.jpg",
+    "badge": "2. Corpóreo • Halo LED 3D"
+  },
+  {
+    "id": "obra-laser-artec",
+    "categoria": "laser",
+    "subtipo": "placa_cristal",
+    "titulo": "Placa Institucional en Acrílico Cristal con Corte Láser",
+    "ubicacion": "Hall de Acceso • Artec Argentina Técnica",
+    "material": "Acrílico cristal de 8mm cortado a láser con relieve blanco y 4 distanciadores metálicos cromados",
+    "descripcion": "Cartelería institucional para consultorios, empresas y recepciones. Montaje flotante sobrio con cantos pulidos al fuego.",
+    "imageUrl": "/trabajos/laser.jpg",
+    "badge": "3. Laser • Placa Cristal"
+  },
+  {
+    "id": "obra-neon-kiosko",
+    "categoria": "neon",
+    "subtipo": "neon_led",
+    "titulo": "Cartel de Neón LED Multicolor sobre Base Acrílica",
+    "ubicacion": "Comercio Urbano • Kiosko / Vidriera Nocturna",
+    "material": "Manguera flexible de Neón LED de 12V multicolor montada sobre placa base de acrílico transparente",
+    "descripcion": "Luminaria estética de alto impacto comercial, bajísimo consumo energético, libre de vidrio y sin roturas de gas.",
+    "imageUrl": "/trabajos/neon.jpg",
+    "badge": "4. Neon • Neón LED Multicolor"
+  },
+  {
+    "id": "obra-premio-rebor",
+    "categoria": "premio",
+    "subtipo": "trofeo_acrilico",
+    "titulo": "Trofeos Octogonales en Acrílico con Grabado Láser",
+    "ubicacion": "Reconocimiento Corporativo • Rebor Seguridad Privada",
+    "material": "Acrílico cristal biselado de 10mm grabado bajo relieve con base encastrada combinada",
+    "descripcion": "Plaquetas y trofeos de premiación institucional personalizados en serie con grabado láser milimétrico inalterable.",
+    "imageUrl": "/trabajos/premio.jpg",
+    "badge": "5. Premio • Trofeo Acrílico"
+  }
+]

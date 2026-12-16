@@ -1,0 +1,42 @@
+[
+  {
+    "id": "banner-rollup",
+    "titulo": "Banner Roll-Up Comercial Autoenrollable",
+    "categoria": "Banner",
+    "descripcion": "Display publicitario autoportante en lona frontlight de 510g con mecanismo retráctil de aluminio y bolso de transporte. Ideal para ferias y puntos de venta.",
+    "imageUrl": "/trabajos/banner.jpg",
+    "badge": "1. Banner • Roll-Up Portátil"
+  },
+  {
+    "id": "corporeo-halo-led",
+    "titulo": "Letras Corpóreas con Relieve 3D y Halo LED",
+    "categoria": "Corpóreo",
+    "descripcion": "Letras volumétricas en polifán para interior o chapa/acrílico galvanizado con iluminación perimetral cálida o blanca para exteriores.",
+    "imageUrl": "/trabajos/corporeo.jpg",
+    "badge": "2. Corpóreo • Halo LED 3D"
+  },
+  {
+    "id": "placas-corte-laser",
+    "titulo": "Placas Institucionales y Corte Láser",
+    "categoria": "Laser",
+    "descripcion": "Placas identificatorias para consultorios, oficinas y empresas en acrílico cristal o madera grabada con distanciadores de acero inoxidable.",
+    "imageUrl": "/trabajos/laser.jpg",
+    "badge": "3. Laser • Placa Cristal"
+  },
+  {
+    "id": "carteles-neon-led",
+    "titulo": "Carteles de Neón LED Personalizados",
+    "categoria": "Neon",
+    "descripcion": "Carteles luminosos de diseño libre con manguera de neón LED flexible de 12V montados sobre base acrílica transparente o ruteada.",
+    "imageUrl": "/trabajos/neon.jpg",
+    "badge": "4. Neon • Neón LED Multicolor"
+  },
+  {
+    "id": "trofeos-premiaciones",
+    "titulo": "Trofeos y Premiaciones Corporativas",
+    "categoria": "Premio",
+    "descripcion": "Trofeos, medallas y plaquetas en acrílico de 8 a 10mm biselado con grabado láser bajo relieve y bases pesadas personalizadas.",
+    "imageUrl": "/trabajos/premio.jpg",
+    "badge": "5. Premio • Trofeo Acrílico"
+  }
+]

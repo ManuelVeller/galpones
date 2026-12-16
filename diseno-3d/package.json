@@ -1,0 +1,19 @@
+{
+  "name": "configurador-carteleria-3d",
+  "version": "1.2.0",
+  "description": "Configurador 3D visual e interactivo de cartelería comercial con optimizador de imágenes Squoosh y diseñador 2D",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": [
+    "threejs",
+    "3d",
+    "signage",
+    "squoosh",
+    "image-compression",
+    "cad"
+  ],
+  "author": "Antigravity & Studio CAD",
+  "license": "MIT"
+}
