@@ -3,225 +3,228 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Configurador Técnico de Cartelería | Studio CAD</title>
-  <meta name="description" content="Configurador visual minimalista de cartelería comercial y letras corpóreas 3D. Medidas libres, carga de gráfica proxy y reporte PDF.">
-  
-  <!-- Tipografía técnica minimalista -->
+  <title>Generador de Cajas 3D | Corte Láser &amp; Planos</title>
+  <meta name="description" content="Generador paramétrico de cajas 3D para corte láser y carpintería. Uniones planas, de dedo y ranura en T con exportación SVG, DXF y PDF.">
+
+  <!-- Tipografía geométrica limpia similar al diseño de referencia -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  
-  <!-- Estilos principales tono claro -->
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+
   <link rel="stylesheet" href="style.css">
-  
-  <!-- Three.js + OrbitControls (CDN) -->
+
+  <!-- Three.js + OrbitControls -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-  
-  <!-- jsPDF para generación de reportes técnicos -->
+
+  <!-- jsPDF para descarga de planos PDF -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 </head>
 <body>
-  <div class="app-container">
-    
-    <!-- PANEL DE CONFIGURACIÓN MINIMALISTA (IZQUIERDA) -->
-    <aside class="config-panel" id="configPanel">
-      
-      <header class="panel-header">
-        <div class="brand-line">
-          <span class="brand-code">SPEC // 2026</span>
-          <span class="brand-sep">—</span>
-          <span class="brand-title">Studio Cartelería</span>
+  <div class="app-shell">
+
+    <!-- PANEL LATERAL IZQUIERDO (Scrollable con estética MakerCase) -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-scroll">
+
+        <!-- Unidades -->
+        <div class="control-group">
+          <label class="control-label">Unidades</label>
+          <div class="segmented-control segmented-compact" role="radiogroup" aria-label="Unidades">
+            <button type="button" class="seg-btn active" data-group="units" data-value="mm">MM</button>
+            <button type="button" class="seg-btn" data-group="units" data-value="in">PULG</button>
+          </div>
         </div>
-        <h1 class="panel-main-title">Configuración Técnica</h1>
-      </header>
 
-      <div class="panel-body">
-        
-        <!-- 01. TIPO DE CARTEL / CORPÓREO -->
-        <section class="config-section">
-          <div class="section-label">
-            <span class="num">01</span>
-            <span class="text">Tipo de Cartel o Corpóreo</span>
+        <!-- Ancho -->
+        <div class="control-group">
+          <div class="label-row">
+            <label class="control-label" for="inputWidth">Ancho</label>
+            <span class="unit-badge" data-unit-label>mm</span>
           </div>
-
-          <div class="clean-selector-list" id="signTypeSelector">
-            <button type="button" class="clean-card active" data-type="corporeo" id="typeCorporeo">
-              <span class="card-title">Corpóreo 3D</span>
-              <span class="card-desc">Letras en bloque 3D con relieve sobre bastidor</span>
-            </button>
-
-            <button type="button" class="clean-card" data-type="backlight" id="typeBacklight">
-              <span class="card-title">Caja Backlight</span>
-              <span class="card-desc">Chasis perimetral con frente difusor iluminado</span>
-            </button>
-
-            <button type="button" class="clean-card" data-type="alucobond" id="typeAlucobond">
-              <span class="card-title">Bandeja Calada</span>
-              <span class="card-desc">Placa de aluminio compuesto con calado y relieve</span>
-            </button>
-
-            <button type="button" class="clean-card" data-type="banderola" id="typeBanderola">
-              <span class="card-title">Banderola Saliente</span>
-              <span class="card-desc">Cartel perpendicular de doble faz con soporte mural</span>
-            </button>
-
-            <button type="button" class="clean-card" data-type="totem" id="typeTotem">
-              <span class="card-title">Tótem Vertical</span>
-              <span class="card-desc">Estructura autoportante vertical para accesos</span>
-            </button>
+          <div class="input-slider-row">
+            <input type="number" id="inputWidth" class="num-input" value="200" min="20" max="2000" step="1">
+            <input type="range" id="sliderWidth" class="range-slider" value="200" min="30" max="600" step="1">
           </div>
-        </section>
+        </div>
 
-        <!-- 02. MEDIDAS Y DIMENSIONES -->
-        <section class="config-section">
-          <div class="section-label">
-            <span class="num">02</span>
-            <span class="text">Dimensiones</span>
-            <span class="badge-m2" id="surfaceAreaValue">1.60 m²</span>
+        <!-- Alto -->
+        <div class="control-group">
+          <div class="label-row">
+            <label class="control-label" for="inputHeight">Alto</label>
+            <span class="unit-badge" data-unit-label>mm</span>
           </div>
-
-          <!-- Selector de Modo de Medida -->
-          <div class="preset-pills-row" id="presetPillsRow">
-            <button type="button" class="preset-pill" data-w="120" data-h="50" data-d="10">120 × 50 cm</button>
-            <button type="button" class="preset-pill active" data-w="200" data-h="80" data-d="12">200 × 80 cm</button>
-            <button type="button" class="preset-pill" data-w="300" data-h="100" data-d="15">300 × 100 cm</button>
-            <button type="button" class="preset-pill" id="btnCustomSize">Medida Libre</button>
+          <div class="input-slider-row">
+            <input type="number" id="inputHeight" class="num-input" value="100" min="20" max="2000" step="1">
+            <input type="range" id="sliderHeight" class="range-slider" value="100" min="30" max="600" step="1">
           </div>
+        </div>
 
-          <!-- Sliders de Ajuste Libre -->
-          <div class="custom-sliders-box" id="customSlidersBox">
-            
-            <div class="slider-row">
-              <div class="slider-meta">
-                <span class="slider-label">Ancho (X)</span>
-                <span class="slider-val" id="dispWidth">200 cm</span>
-              </div>
-              <input type="range" id="sliderWidth" min="50" max="400" step="5" value="200" class="minimal-slider">
+        <!-- Profundidad -->
+        <div class="control-group">
+          <div class="label-row">
+            <label class="control-label" for="inputDepth">Profundidad</label>
+            <span class="unit-badge" data-unit-label>mm</span>
+          </div>
+          <div class="input-slider-row">
+            <input type="number" id="inputDepth" class="num-input" value="200" min="20" max="2000" step="1">
+            <input type="range" id="sliderDepth" class="range-slider" value="200" min="30" max="600" step="1">
+          </div>
+        </div>
+
+        <!-- Espesor del material -->
+        <div class="control-group">
+          <div class="label-row">
+            <label class="control-label" for="selectThickness">Espesor del material</label>
+            <span class="unit-badge" data-unit-label>mm</span>
+          </div>
+          <div class="thickness-row">
+            <select id="selectThickness" class="select-input">
+              <option value="3">3 mm (1/8")</option>
+              <option value="4">4 mm</option>
+              <option value="5" selected>5 mm</option>
+              <option value="6">6 mm (1/4")</option>
+              <option value="9">9 mm</option>
+              <option value="12">12 mm (1/2")</option>
+              <option value="custom">Personalizado</option>
+            </select>
+            <input type="number" id="inputThickness" class="num-input num-input-sm" value="5" min="1" max="50" step="0.5">
+          </div>
+        </div>
+
+        <!-- ¿Dimensiones interiores o exteriores? -->
+        <div class="control-group">
+          <label class="control-label">¿Dimensiones interiores o exteriores?</label>
+          <div class="segmented-control segmented-full" role="radiogroup" aria-label="Tipo de dimensiones">
+            <button type="button" class="seg-btn" data-group="dimMode" data-value="outside">EXTERIOR</button>
+            <button type="button" class="seg-btn active" data-group="dimMode" data-value="inside">INTERIOR</button>
+          </div>
+        </div>
+
+        <!-- Abierto / Cerrado -->
+        <div class="control-group">
+          <div class="segmented-control segmented-compact" role="radiogroup" aria-label="Tapa de la caja">
+            <button type="button" class="seg-btn" data-group="boxState" data-value="open">ABIERTO</button>
+            <button type="button" class="seg-btn active" data-group="boxState" data-value="closed">CERRADO</button>
+          </div>
+        </div>
+
+        <!-- Uniones: Plano / Dedo / Ranura en T -->
+        <div class="control-group">
+          <div class="segmented-control segmented-full segmented-three" role="radiogroup" aria-label="Uniones de borde">
+            <button type="button" class="seg-btn active" data-group="jointType" data-value="flat">PLANO</button>
+            <button type="button" class="seg-btn" data-group="jointType" data-value="finger">DEDO</button>
+            <button type="button" class="seg-btn" data-group="jointType" data-value="tslot">RANURA EN T</button>
+          </div>
+        </div>
+
+        <!-- Parámetros adicionales: DEDO / RANURA EN T -->
+        <div class="conditional-panel hidden" id="fingerOptionsPanel">
+          <div class="control-group">
+            <div class="label-row">
+              <label class="control-label control-label-sm" for="sliderTabSize">Tamaño de pestaña</label>
+              <span class="value-readout" id="tabSizeReadout">18.0 mm</span>
             </div>
-
-            <div class="slider-row">
-              <div class="slider-meta">
-                <span class="slider-label">Alto (Y)</span>
-                <span class="slider-val" id="dispHeight">80 cm</span>
-              </div>
-              <input type="range" id="sliderHeight" min="30" max="200" step="5" value="80" class="minimal-slider">
-            </div>
-
-            <div class="slider-row">
-              <div class="slider-meta">
-                <span class="slider-label">Espesor (Z)</span>
-                <span class="slider-val" id="dispDepth">12 cm</span>
-              </div>
-              <input type="range" id="sliderDepth" min="5" max="25" step="1" value="12" class="minimal-slider">
-            </div>
-
+            <input type="range" id="sliderTabSize" class="range-slider" value="18" min="6" max="60" step="1">
           </div>
-        </section>
+        </div>
 
-        <!-- 03. CARGA DE GRÁFICA / LOGO (PROYECTADO EN PROXY) -->
-        <section class="config-section">
-          <div class="section-label">
-            <span class="num">03</span>
-            <span class="text">Gráfica o Logo Frontal</span>
-          </div>
-
-          <div class="minimal-upload-zone" id="uploadDropzone">
-            <input type="file" id="fileLogoUpload" accept="image/png, image/jpeg, image/webp, image/svg+xml" class="upload-file-input">
-            
-            <div class="upload-empty-state" id="uploadEmptyState">
-              <span class="upload-title">Seleccionar imagen o logo</span>
-              <span class="upload-subtitle">Se genera una versión proxy optimizada para el lienzo 3D</span>
+        <div class="conditional-panel hidden" id="tslotOptionsPanel">
+          <div class="tslot-grid">
+            <div class="mini-field">
+              <label for="inputBoltDia">Ø Tornillo</label>
+              <input type="number" id="inputBoltDia" class="num-input num-input-xs" value="3" min="1.5" max="12" step="0.5">
             </div>
-
-            <div class="upload-active-state hidden" id="uploadActiveState">
-              <div class="upload-info-line">
-                <span class="upload-filename" id="uploadFileName">logo_optimizado.png</span>
-                <button type="button" class="btn-text-danger" id="btnRemoveLogo">Quitar</button>
-              </div>
-              <div class="upload-proxy-meta" id="uploadProxyMeta">
-                Proxy liviano proyectado en el lienzo
-              </div>
+            <div class="mini-field">
+              <label for="inputBoltLen">Largo torn.</label>
+              <input type="number" id="inputBoltLen" class="num-input num-input-xs" value="14" min="6" max="50" step="1">
             </div>
-          </div>
-        </section>
-
-        <!-- 04. ILUMINACIÓN LED -->
-        <section class="config-section">
-          <div class="section-label">
-            <span class="num">04</span>
-            <span class="text">Iluminación LED</span>
-          </div>
-
-          <div class="clean-toggle-row">
-            <div class="toggle-text-block">
-              <span class="toggle-name">Módulo LED Trasero / Backlight</span>
-              <span class="toggle-detail" id="ledStatusText">Activo — 6500K blanco puro</span>
+            <div class="mini-field">
+              <label for="inputNutWidth">Ancho tuerca</label>
+              <input type="number" id="inputNutWidth" class="num-input num-input-xs" value="5.5" min="3" max="20" step="0.1">
             </div>
-            <div class="text-toggle-switch">
-              <button type="button" class="toggle-btn-opt active" id="btnLightOn">ON</button>
-              <button type="button" class="toggle-btn-opt" id="btnLightOff">OFF</button>
+            <div class="mini-field">
+              <label for="inputNutThick">Esp. tuerca</label>
+              <input type="number" id="inputNutThick" class="num-input num-input-xs" value="2.5" min="1" max="10" step="0.1">
             </div>
           </div>
-        </section>
+        </div>
+
+        <!-- Botón principal DESCARGAR -->
+        <div class="control-group download-group">
+          <button type="button" class="btn-download" id="btnOpenDownload">DESCARGAR</button>
+        </div>
 
       </div>
-
-      <!-- ACCIONES PRINCIPALES: REPORTE PDF & WHATSAPP -->
-      <footer class="panel-footer">
-        <div class="footer-summary">
-          <span class="summary-ref" id="summaryRef">REF // #SIG-20080</span>
-          <span class="summary-dims" id="summaryDims">200 × 80 × 12 cm</span>
-        </div>
-
-        <button type="button" class="btn-primary-pdf" id="btnGeneratePDF">
-          <span>Descargar Reporte PDF</span>
-        </button>
-
-        <button type="button" class="btn-secondary-wa" id="btnWhatsapp">
-          <span>Enviar por WhatsApp</span>
-        </button>
-      </footer>
-
     </aside>
 
-    <!-- VISOR 3D (DERECHA) -->
-    <main class="viewport-section" id="viewportSection">
-      
-      <!-- BARRA SUPERIOR DE VISUALIZACIÓN -->
-      <div class="viewport-header">
-        
-        <!-- Conmutador 3D / 2D -->
-        <div class="view-switch">
-          <button type="button" class="view-opt-btn active" id="btnView3D">Vista 3D</button>
-          <button type="button" class="view-opt-btn" id="btnView2D">Vista 2D</button>
-        </div>
+    <!-- VISOR 3D DERECHO -->
+    <main class="viewport" id="viewport">
+      <div class="canvas-mount" id="canvasMount"></div>
 
-        <!-- Indicador de Rotación Sutil -->
-        <div class="rotation-ctrl-wrap">
-          <button type="button" class="btn-rotation-toggle" id="btnToggleRotate">
-            <span class="status-dot"></span>
-            <span id="rotateStatusText">Rotación Activa</span>
-          </button>
-          <button type="button" class="btn-reset-view" id="btnResetView">Centrar</button>
-        </div>
-
+      <!-- Barra flotante discreta abajo a la derecha -->
+      <div class="viewport-controls">
+        <button type="button" class="vp-btn" id="btnExplode" title="Separar paneles para inspeccionar uniones">Vista explotada</button>
+        <button type="button" class="vp-btn" id="btnResetCam" title="Restablecer cámara">Centrar</button>
       </div>
 
-      <!-- Cotas métricas mínimas -->
-      <div class="canvas-dimensions-hud">
-        <span id="hudWidth">2.00 m</span>
-        <span class="hud-sep">×</span>
-        <span id="hudHeight">0.80 m</span>
-        <span class="hud-sep">×</span>
-        <span id="hudDepth">12 cm</span>
+      <!-- Resumen discreto de dimensiones calculadas -->
+      <div class="viewport-hud" id="viewportHud">
+        <span id="hudOuter">Ext: 210 × 110 × 210 mm</span>
+        <span class="hud-dot">•</span>
+        <span id="hudInner">Int: 200 × 100 × 200 mm</span>
       </div>
-
-      <!-- Canvas 3D -->
-      <div class="canvas-container" id="canvasContainer"></div>
-
     </main>
 
+  </div>
+
+  <!-- MODAL DE PLANOS Y DESCARGA (SVG / DXF / PDF) -->
+  <div class="modal-backdrop hidden" id="downloadModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-card">
+      <header class="modal-header">
+        <div>
+          <h2 id="modalTitle">Planos de Corte de la Caja</h2>
+          <p class="modal-subtitle" id="modalSpecsSubtitle">Exterior: 210 × 110 × 210 mm — 6 paneles</p>
+        </div>
+        <button type="button" class="modal-close" id="btnCloseModal" aria-label="Cerrar">&times;</button>
+      </header>
+
+      <div class="modal-body">
+        <!-- Vista previa SVG 2D de los paneles -->
+        <div class="plan-preview-wrap" id="planPreviewWrap"></div>
+
+        <!-- Opciones de exportación -->
+        <div class="export-options-bar">
+          <div class="export-opt">
+            <label for="inputKerf">Compensación Kerf (<span data-unit-label>mm</span>)</label>
+            <input type="number" id="inputKerf" class="num-input num-input-sm" value="0" min="0" max="1" step="0.05">
+          </div>
+
+          <div class="export-opt">
+            <label for="selectLineColor">Color de línea</label>
+            <select id="selectLineColor" class="select-input select-sm">
+              <option value="#000000" selected>Negro (#000000)</option>
+              <option value="#FF0000">Rojo láser (#FF0000)</option>
+              <option value="#0000FF">Azul (#0000FF)</option>
+            </select>
+          </div>
+
+          <div class="export-opt export-opt-toggle">
+            <label>Etiquetas en piezas</label>
+            <div class="segmented-control segmented-compact segmented-mini">
+              <button type="button" class="seg-btn active" data-group="showLabels" data-value="yes">SÍ</button>
+              <button type="button" class="seg-btn" data-group="showLabels" data-value="no">NO</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <footer class="modal-footer">
+        <button type="button" class="btn-export btn-export-primary" id="btnDownloadSVG">DESCARGAR SVG</button>
+        <button type="button" class="btn-export" id="btnDownloadDXF">DESCARGAR DXF</button>
+        <button type="button" class="btn-export" id="btnDownloadPDF">DESCARGAR PDF</button>
+      </footer>
+    </div>
   </div>
 
   <script src="app.js"></script>

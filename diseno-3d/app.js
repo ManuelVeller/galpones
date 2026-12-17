@@ -1,857 +1,1123 @@
 /**
  * ============================================================================
- * CONFIGURADOR DE CARTELERÍA COMERCIAL - MOTOR MINIMALISTA CLARO
+ * GENERADOR PARAMÉTRICO DE CAJAS 3D (RÉPLICA MAKERCASE EN ESPAÑOL)
  * ============================================================================
- * 1. Estética luminosa, limpia y técnica (Cero iconos, diseño tipográfico puro).
- * 2. Corpóreos 3D y tipos de cartelería comercial.
- * 3. Rotación sutil automática en 3D (turntable studio) y conmutación a 2D.
- * 4. Presets rápidos y modo "Medida Libre".
- * 5. Carga de imagen proxy optimizada.
- * 6. Generación de reporte técnico PDF de alta resolución con jsPDF.
+ * Motor geométrico exacto para cajas de 6 (cerrada) o 5 (abierta) paneles:
+ *  - Dimensiones Interiores o Exteriores
+ *  - Uniones: PLANO, DEDO (finger joints) y RANURA EN T (T-slot con perno/tuerca)
+ *  - Render 3D en Three.js con aristas técnicas negras y vista explotada
+ *  - Exportación 1:1 en SVG, DXF (AutoCAD R12) y PDF técnico
  */
 
-// ============================================================================
-// ESTADO GLOBAL
-// ============================================================================
-
-const signConfig = {
-  type: 'corporeo',     // 'corporeo' | 'backlight' | 'alucobond' | 'banderola' | 'totem'
-  typeName: 'Corpóreo 3D (Letras en Relieve)',
-  width: 200,           // cm
-  height: 80,           // cm
-  depth: 12,            // cm
-  isCustomSize: false,
-  lightOn: true,
-  viewMode: '3d',       // '3d' | '2d'
-  isRotating: true,
-  uploadedImage: null,  // HTMLImageElement proxy
-  uploadedFileName: '',
-  targetPhone: '+5491100000000'
-};
-
-// ============================================================================
-// REFERENCIAS AL DOM
-// ============================================================================
-
-const dom = {
-  // Tipos de cartel
-  signTypeSelector: document.getElementById('signTypeSelector'),
-
-  // Dimensiones y presets
-  presetPillsRow: document.getElementById('presetPillsRow'),
-  btnCustomSize: document.getElementById('btnCustomSize'),
-  customSlidersBox: document.getElementById('customSlidersBox'),
-  sliderWidth: document.getElementById('sliderWidth'),
-  sliderHeight: document.getElementById('sliderHeight'),
-  sliderDepth: document.getElementById('sliderDepth'),
-  dispWidth: document.getElementById('dispWidth'),
-  dispHeight: document.getElementById('dispHeight'),
-  dispDepth: document.getElementById('dispDepth'),
-  surfaceAreaValue: document.getElementById('surfaceAreaValue'),
-
-  // Carga de imagen
-  uploadDropzone: document.getElementById('uploadDropzone'),
-  fileLogoUpload: document.getElementById('fileLogoUpload'),
-  uploadEmptyState: document.getElementById('uploadEmptyState'),
-  uploadActiveState: document.getElementById('uploadActiveState'),
-  uploadFileName: document.getElementById('uploadFileName'),
-  btnRemoveLogo: document.getElementById('btnRemoveLogo'),
-
-  // Iluminación
-  btnLightOn: document.getElementById('btnLightOn'),
-  btnLightOff: document.getElementById('btnLightOff'),
-  ledStatusText: document.getElementById('ledStatusText'),
-
-  // Resumen y acciones
-  summaryRef: document.getElementById('summaryRef'),
-  summaryDims: document.getElementById('summaryDims'),
-  btnGeneratePDF: document.getElementById('btnGeneratePDF'),
-  btnWhatsapp: document.getElementById('btnWhatsapp'),
-
-  // Visor 3D y HUD
-  viewportSection: document.getElementById('viewportSection'),
-  canvasContainer: document.getElementById('canvasContainer'),
-  btnView3D: document.getElementById('btnView3D'),
-  btnView2D: document.getElementById('btnView2D'),
-  btnToggleRotate: document.getElementById('btnToggleRotate'),
-  rotateStatusText: document.getElementById('rotateStatusText'),
-  btnResetView: document.getElementById('btnResetView'),
-  hudWidth: document.getElementById('hudWidth'),
-  hudHeight: document.getElementById('hudHeight'),
-  hudDepth: document.getElementById('hudDepth')
-};
-
-// ============================================================================
-// LIENZO GRÁFICO 2D PROXY (CANVAS MAESTRO)
-// ============================================================================
-
-const masterCanvas = document.createElement('canvas');
-masterCanvas.width = 2048;
-masterCanvas.height = 1024;
-const masterCtx = masterCanvas.getContext('2d');
-let frontTexture = null;
-
-function renderSignCanvas() {
-  const w = signConfig.width;
-  const h = signConfig.height;
-
-  const targetRatio = Math.max(0.3, w / h);
-  masterCanvas.width = 2048;
-  masterCanvas.height = Math.round(2048 / targetRatio);
-
-  const cw = masterCanvas.width;
-  const ch = masterCanvas.height;
-
-  // Fondo blanco / placa difusora
-  masterCtx.fillStyle = '#ffffff';
-  masterCtx.fillRect(0, 0, cw, ch);
-
-  // Filete perimetral sutil
-  masterCtx.strokeStyle = '#e2e8f0';
-  masterCtx.lineWidth = Math.max(4, Math.round(cw * 0.005));
-  masterCtx.strokeRect(40, 40, cw - 80, ch - 80);
-
-  // Si hay imagen subida (proxy), dibujarla centrada y proporcionada
-  if (signConfig.uploadedImage) {
-    const img = signConfig.uploadedImage;
-    const maxW = cw * 0.75;
-    const maxH = ch * 0.75;
-    const imgRatio = img.width / img.height;
-
-    let drawW, drawH;
-    if (imgRatio > maxW / maxH) {
-      drawW = maxW;
-      drawH = maxW / imgRatio;
-    } else {
-      drawH = maxH;
-      drawW = maxH * imgRatio;
-    }
-
-    const posX = (cw - drawW) / 2;
-    const posY = (ch - drawH) / 2;
-    masterCtx.drawImage(img, posX, posY, drawW, drawH);
-
-  } else {
-    // Tipografía predeterminada suiza
-    masterCtx.fillStyle = '#090a0f';
-    masterCtx.textAlign = 'center';
-    masterCtx.textBaseline = 'middle';
-
-    const mainFontSize = Math.round(ch * 0.22);
-    masterCtx.font = `bold ${mainFontSize}px "Inter", sans-serif`;
-    masterCtx.letterSpacing = '8px';
-    masterCtx.fillText('STUDIO SIGN', cw / 2, ch / 2 - ch * 0.08);
-
-    const subFontSize = Math.round(ch * 0.09);
-    masterCtx.fillStyle = '#64748b';
-    masterCtx.font = `500 ${subFontSize}px "JetBrains Mono", monospace`;
-    masterCtx.letterSpacing = '10px';
-    masterCtx.fillText('ARCHITECTURAL CAD', cw / 2, ch / 2 + ch * 0.12);
-  }
-
-  if (frontTexture) {
-    frontTexture.needsUpdate = true;
-  }
-}
-
-// ============================================================================
-// MOTOR 3D THREE.JS (ESTUDIO LUMINOSO & ROTACIÓN AUTOMÁTICA)
-// ============================================================================
-
-let scene, camera, renderer, controls;
-let signGroup;
-let ambientLight, directionalLight, fillLight, ledBackLight;
-
-function init3D() {
-  const container = dom.canvasContainer;
-  const width = container.clientWidth;
-  const height = container.clientHeight;
-
-  // 1. Escena con fondo claro arquitectónico
-  scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xf0f2f5);
-
-  // 2. Cámara
-  camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 100);
-  camera.position.set(2.6, 1.4, 3.4);
-
-  // 3. Renderizador WebGL
-  renderer = new THREE.WebGLRenderer({
-    antialias: true,
-    preserveDrawingBuffer: true, // Requerido para capturas de alta resolución PDF
-    powerPreference: 'high-performance'
-  });
-  renderer.setSize(width, height);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
-  container.appendChild(renderer.domElement);
-
-  // 4. OrbitControls con auto-rotación sutil
-  controls = new THREE.OrbitControls(camera, renderer.domElement);
-  controls.enableDamping = true;
-  controls.dampingFactor = 0.06;
-  controls.autoRotate = true;
-  controls.autoRotateSpeed = 0.8; // Rotación lenta y sutil
-  controls.minDistance = 1.2;
-  controls.maxDistance = 10;
-  controls.maxPolarAngle = Math.PI / 2 + 0.02; // No pasar bajo el suelo
-  controls.target.set(0, 0, 0);
-
-  // Pausar auto-rotación temporalmente cuando el usuario interactúa
-  controls.addEventListener('start', () => {
-    controls.autoRotate = false;
-  });
-  controls.addEventListener('end', () => {
-    if (signConfig.isRotating && signConfig.viewMode === '3d') {
-      setTimeout(() => { controls.autoRotate = true; }, 1500);
-    }
-  });
-
-  // 5. Iluminación difusa de estudio
-  ambientLight = new THREE.AmbientLight(0xffffff, 0.82);
-  scene.add(ambientLight);
-
-  directionalLight = new THREE.DirectionalLight(0xffffff, 0.85);
-  directionalLight.position.set(3, 5, 3.5);
-  directionalLight.castShadow = true;
-  directionalLight.shadow.mapSize.width = 1024;
-  directionalLight.shadow.mapSize.height = 1024;
-  directionalLight.shadow.bias = -0.0005;
-  scene.add(directionalLight);
-
-  fillLight = new THREE.DirectionalLight(0xe0e7ff, 0.4);
-  fillLight.position.set(-3, 2, -2);
-  scene.add(fillLight);
-
-  // Halo LED trasero
-  ledBackLight = new THREE.PointLight(0xffffff, 1.8, 4.0);
-  ledBackLight.position.set(0, 0, -0.1);
-  scene.add(ledBackLight);
-
-  // 6. Suelo de estudio y pared difusa
-  buildStudioEnvironment();
-
-  // 7. Grupo de geometría
-  signGroup = new THREE.Group();
-  scene.add(signGroup);
-
-  // Textura
-  frontTexture = new THREE.CanvasTexture(masterCanvas);
-  frontTexture.anisotropy = 4;
-
-  renderSignCanvas();
-  buildSign3D();
-
-  // Loop de animación
-  animate();
-
-  window.addEventListener('resize', onWindowResize);
-}
-
-function buildStudioEnvironment() {
-  // Suelo difuso que recibe sombras de contacto
-  const floorGeo = new THREE.PlaneGeometry(16, 16);
-  const floorMat = new THREE.ShadowMaterial({ opacity: 0.12 });
-  const floorMesh = new THREE.Mesh(floorGeo, floorMat);
-  floorMesh.rotation.x = -Math.PI / 2;
-  floorMesh.position.y = -1.1;
-  floorMesh.receiveShadow = true;
-  scene.add(floorMesh);
-
-  // Pared arquitectónica de fondo
-  const wallGeo = new THREE.PlaneGeometry(16, 8);
-  const wallMat = new THREE.MeshStandardMaterial({
-    color: 0xebedf2,
-    roughness: 0.95,
-    metalness: 0.02
-  });
-  const wallMesh = new THREE.Mesh(wallGeo, wallMat);
-  wallMesh.position.set(0, 0.4, -0.6);
-  wallMesh.receiveShadow = true;
-  scene.add(wallMesh);
-}
-
-// ============================================================================
-// CONSTRUCCIÓN DEL MODELO 3D SEGÚN TIPO
-// ============================================================================
-
-function buildSign3D() {
-  while (signGroup.children.length > 0) {
-    const obj = signGroup.children[0];
-    signGroup.remove(obj);
-    if (obj.geometry) obj.geometry.dispose();
-  }
-
-  const w = signConfig.width / 100;
-  const h = signConfig.height / 100;
-  const d = signConfig.depth / 100;
-
-  const isLit = signConfig.lightOn;
-  if (ledBackLight) {
-    ledBackLight.intensity = isLit ? 2.2 : 0;
-  }
-
-  // Material de marco minimalista (Aluminio negro satinado)
-  const chassisMat = new THREE.MeshStandardMaterial({
-    color: 0x181a20,
-    roughness: 0.4,
-    metalness: 0.6
-  });
-
-  // Material de cara frontal (difusor opalino con textura)
-  const frontMat = new THREE.MeshStandardMaterial({
-    map: frontTexture,
-    roughness: 0.25,
-    metalness: 0.05,
-    emissive: isLit ? new THREE.Color(0xffffff) : new THREE.Color(0x000000),
-    emissiveMap: isLit ? frontTexture : null,
-    emissiveIntensity: isLit ? 1.2 : 0
-  });
-
-  // 1. CORPÓREO 3D (Letras en relieve sobre placa bastidor)
-  if (signConfig.type === 'corporeo') {
-    // Placa bastidor trasera
-    const backGeo = new THREE.BoxGeometry(w, h, d * 0.6);
-    const backMesh = new THREE.Mesh(backGeo, chassisMat);
-    backMesh.castShadow = true;
-    backMesh.receiveShadow = true;
-    signGroup.add(backMesh);
-
-    // Cara difusora frontal
-    const fGeo = new THREE.PlaneGeometry(w * 0.97, h * 0.94);
-    const fMesh = new THREE.Mesh(fGeo, frontMat);
-    fMesh.position.z = (d * 0.6) / 2 + 0.002;
-    signGroup.add(fMesh);
-
-    // Letras corpóreas extrusionadas en bloque 3D
-    const lettersCount = 5;
-    const blockW = (w * 0.65) / lettersCount;
-    const blockH = h * 0.36;
-    const blockD = 0.04; // 4 cm de espesor corpóreo
-
-    const corpMat = new THREE.MeshStandardMaterial({
-      color: 0x090a0f,
-      roughness: 0.2,
-      metalness: 0.5
-    });
-
-    for (let i = 0; i < lettersCount; i++) {
-      const bGeo = new THREE.BoxGeometry(blockW * 0.75, blockH, blockD);
-      const bMesh = new THREE.Mesh(bGeo, corpMat);
-      const posX = -((w * 0.65) / 2) + (i * blockW) + blockW / 2;
-      bMesh.position.set(posX, 0, (d * 0.6) / 2 + blockD / 2 + 0.004);
-      bMesh.castShadow = true;
-      signGroup.add(bMesh);
-    }
-
-  // 2. CAJA BACKLIGHT (Caja prismática estándar)
-  } else if (signConfig.type === 'backlight') {
-    const boxGeo = new THREE.BoxGeometry(w, h, d);
-    const boxMesh = new THREE.Mesh(boxGeo, chassisMat);
-    boxMesh.castShadow = true;
-    signGroup.add(boxMesh);
-
-    const fGeo = new THREE.PlaneGeometry(w * 0.97, h * 0.95);
-    const fMesh = new THREE.Mesh(fGeo, frontMat);
-    fMesh.position.z = d / 2 + 0.002;
-    signGroup.add(fMesh);
-
-  // 3. BANDEJA CALADA ALUCOBOND
-  } else if (signConfig.type === 'alucobond') {
-    const trayGeo = new THREE.BoxGeometry(w, h, d * 0.7);
-    const trayMat = new THREE.MeshStandardMaterial({
-      color: 0x22242a,
-      roughness: 0.3,
-      metalness: 0.8
-    });
-    const trayMesh = new THREE.Mesh(trayGeo, trayMat);
-    trayMesh.castShadow = true;
-    signGroup.add(trayMesh);
-
-    // Frente calado con acrílico saliente
-    const fGeo = new THREE.PlaneGeometry(w * 0.85, h * 0.7);
-    const fMesh = new THREE.Mesh(fGeo, frontMat);
-    fMesh.position.z = (d * 0.7) / 2 + 0.005;
-    signGroup.add(fMesh);
-
-  // 4. BANDEROLA SALIENTE DOBLE FAZ (Con anclaje a pared a la izquierda)
-  } else if (signConfig.type === 'banderola') {
-    const signBox = new THREE.BoxGeometry(w * 0.8, h, d);
-    const boxMesh = new THREE.Mesh(signBox, chassisMat);
-    boxMesh.castShadow = true;
-    boxMesh.position.x = (w * 0.8) / 2 + 0.1;
-    signGroup.add(boxMesh);
-
-    // Cara frontal
-    const f1 = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.75, h * 0.92), frontMat);
-    f1.position.set((w * 0.8) / 2 + 0.1, 0, d / 2 + 0.002);
-    signGroup.add(f1);
-
-    // Cara trasera (doble faz)
-    const f2 = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.75, h * 0.92), frontMat);
-    f2.position.set((w * 0.8) / 2 + 0.1, 0, -d / 2 - 0.002);
-    f2.rotation.y = Math.PI;
-    signGroup.add(f2);
-
-    // Soportes de anclaje mural en acero negro
-    const bracketGeo = new THREE.CylinderGeometry(0.015, 0.015, 0.22);
-    const bMat = new THREE.MeshStandardMaterial({ color: 0x111113, metalness: 0.9 });
-    
-    const bTop = new THREE.Mesh(bracketGeo, bMat);
-    bTop.rotation.z = Math.PI / 2;
-    bTop.position.set(0, h * 0.35, 0);
-    signGroup.add(bTop);
-
-    const bBottom = new THREE.Mesh(bracketGeo, bMat);
-    bBottom.rotation.z = Math.PI / 2;
-    bBottom.position.set(0, -h * 0.35, 0);
-    signGroup.add(bBottom);
-
-  // 5. TÓTEM VERTICAL MONOLÍTICO
-  } else if (signConfig.type === 'totem') {
-    const totemW = Math.min(w, 0.9);
-    const totemH = Math.max(h, 2.0);
-    const totemD = 0.22;
-
-    const baseGeo = new THREE.BoxGeometry(totemW * 1.15, 0.08, totemD * 1.3);
-    const baseMesh = new THREE.Mesh(baseGeo, chassisMat);
-    baseMesh.position.y = -totemH / 2 + 0.04;
-    signGroup.add(baseMesh);
-
-    const totemGeo = new THREE.BoxGeometry(totemW, totemH, totemD);
-    const totemMesh = new THREE.Mesh(totemGeo, chassisMat);
-    totemMesh.castShadow = true;
-    signGroup.add(totemMesh);
-
-    // Panel luminoso vertical
-    const fGeo = new THREE.PlaneGeometry(totemW * 0.9, totemH * 0.85);
-    const fMesh = new THREE.Mesh(fGeo, frontMat);
-    fMesh.position.z = totemD / 2 + 0.002;
-    signGroup.add(fMesh);
-  }
-}
-
-function animate() {
-  requestAnimationFrame(animate);
-  controls.update();
-  renderer.render(scene, camera);
-}
-
-function onWindowResize() {
-  const container = dom.canvasContainer;
-  const width = container.clientWidth;
-  const height = container.clientHeight;
-
-  camera.aspect = width / height;
-  camera.updateProjectionMatrix();
-  renderer.setSize(width, height);
-}
-
-// ============================================================================
-// CONMUTACIÓN VISTA 3D VS VISTA 2D
-// ============================================================================
-
-function setViewMode(mode) {
-  signConfig.viewMode = mode;
-
-  if (mode === '2d') {
-    dom.btnView2D.classList.add('active');
-    dom.btnView3D.classList.remove('active');
-    controls.autoRotate = false;
-    controls.enableRotate = false;
-
-    // Alinear cámara al frente ortogonalmente
-    const maxDim = Math.max(signConfig.width / 100, signConfig.height / 100);
-    const dist = Math.max(2.5, maxDim * 1.8);
-
-    animateCamera(new THREE.Vector3(0, 0, dist), new THREE.Vector3(0, 0, 0));
-
-  } else {
-    dom.btnView3D.classList.add('active');
-    dom.btnView2D.classList.remove('active');
-    controls.enableRotate = true;
-    controls.autoRotate = signConfig.isRotating;
-
-    setCameraIsometric();
-  }
-}
-
-function setCameraIsometric() {
-  const dist = Math.max(signConfig.width / 100, signConfig.height / 100) * 1.5;
-  animateCamera(new THREE.Vector3(dist * 0.9, dist * 0.5, dist * 1.1), new THREE.Vector3(0, 0, 0));
-}
-
-function animateCamera(targetPos, targetLookAt) {
-  const startPos = camera.position.clone();
-  const startTime = performance.now();
-  const duration = 400;
-
-  function step(time) {
-    const elapsed = time - startTime;
-    const progress = Math.min(elapsed / duration, 1);
-    const ease = 1 - Math.pow(1 - progress, 3);
-
-    camera.position.lerpVectors(startPos, targetPos, ease);
-    controls.target.lerp(targetLookAt, ease);
-
-    if (progress < 1) requestAnimationFrame(step);
-  }
-  requestAnimationFrame(step);
-}
-
-// ============================================================================
-// PROCESAMIENTO DE IMAGEN PROXY
-// ============================================================================
-
-function handleImageUpload(file) {
-  const reader = new FileReader();
-  reader.onload = (e) => {
-    const rawDataUrl = e.target.result;
-    const tempImg = new Image();
-
-    tempImg.onload = () => {
-      // Downscale a versión proxy liviana (máx 1024px)
-      const maxDim = 1024;
-      let w = tempImg.width, h = tempImg.height;
-
-      if (w > maxDim || h > maxDim) {
-        if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
-        else { w = Math.round((w * maxDim) / h); h = maxDim; }
-      }
-
-      const proxyCanvas = document.createElement('canvas');
-      proxyCanvas.width = w;
-      proxyCanvas.height = h;
-      const pCtx = proxyCanvas.getContext('2d');
-      pCtx.drawImage(tempImg, 0, 0, w, h);
-
-      const proxyDataUrl = proxyCanvas.toDataURL('image/jpeg', 0.85);
-
-      const finalImg = new Image();
-      finalImg.onload = () => {
-        signConfig.uploadedImage = finalImg;
-        signConfig.uploadedFileName = file.name;
-
-        dom.uploadEmptyState.classList.add('hidden');
-        dom.uploadActiveState.classList.remove('hidden');
-        dom.uploadFileName.textContent = file.name;
-
-        renderSignCanvas();
-      };
-      finalImg.src = proxyDataUrl;
-    };
-    tempImg.src = rawDataUrl;
+(function () {
+  'use strict';
+
+  const MM_PER_INCH = 25.4;
+
+  // ==========================================================================
+  // 1. ESTADO CENTRAL (todos los valores geométricos internos se guardan en mm)
+  // ==========================================================================
+  const state = {
+    units: 'mm',          // 'mm' | 'in'
+    widthMm: 200,         // valor ingresado (interior o exterior según dimMode)
+    heightMm: 100,
+    depthMm: 200,
+    thicknessMm: 5,
+    dimMode: 'inside',    // 'outside' | 'inside'
+    boxState: 'closed',   // 'open' | 'closed'
+    jointType: 'flat',    // 'flat' | 'finger' | 'tslot'
+    tabSizeMm: 18,
+    boltDiaMm: 3,
+    boltLenMm: 14,
+    nutWidthMm: 5.5,
+    nutThickMm: 2.5,
+    exploded: false,
+    // Opciones de exportación
+    kerfMm: 0,
+    lineColor: '#000000',
+    showLabels: true,
   };
-  reader.readAsDataURL(file);
-}
 
-// ============================================================================
-// GENERACIÓN DE REPORTE TÉCNICO EN PDF (JSPDF)
-// ============================================================================
+  // ==========================================================================
+  // 2. REFERENCIAS DOM
+  // ==========================================================================
+  const dom = {
+    inputWidth: document.getElementById('inputWidth'),
+    sliderWidth: document.getElementById('sliderWidth'),
+    inputHeight: document.getElementById('inputHeight'),
+    sliderHeight: document.getElementById('sliderHeight'),
+    inputDepth: document.getElementById('inputDepth'),
+    sliderDepth: document.getElementById('sliderDepth'),
+    selectThickness: document.getElementById('selectThickness'),
+    inputThickness: document.getElementById('inputThickness'),
+    fingerOptionsPanel: document.getElementById('fingerOptionsPanel'),
+    tslotOptionsPanel: document.getElementById('tslotOptionsPanel'),
+    sliderTabSize: document.getElementById('sliderTabSize'),
+    tabSizeReadout: document.getElementById('tabSizeReadout'),
+    inputBoltDia: document.getElementById('inputBoltDia'),
+    inputBoltLen: document.getElementById('inputBoltLen'),
+    inputNutWidth: document.getElementById('inputNutWidth'),
+    inputNutThick: document.getElementById('inputNutThick'),
+    btnOpenDownload: document.getElementById('btnOpenDownload'),
+    canvasMount: document.getElementById('canvasMount'),
+    btnExplode: document.getElementById('btnExplode'),
+    btnResetCam: document.getElementById('btnResetCam'),
+    hudOuter: document.getElementById('hudOuter'),
+    hudInner: document.getElementById('hudInner'),
+    // Modal
+    downloadModal: document.getElementById('downloadModal'),
+    btnCloseModal: document.getElementById('btnCloseModal'),
+    modalSpecsSubtitle: document.getElementById('modalSpecsSubtitle'),
+    planPreviewWrap: document.getElementById('planPreviewWrap'),
+    inputKerf: document.getElementById('inputKerf'),
+    selectLineColor: document.getElementById('selectLineColor'),
+    btnDownloadSVG: document.getElementById('btnDownloadSVG'),
+    btnDownloadDXF: document.getElementById('btnDownloadDXF'),
+    btnDownloadPDF: document.getElementById('btnDownloadPDF'),
+  };
 
-function generateTechnicalPDF() {
-  if (!window.jspdf || !window.jspdf.jsPDF) {
-    alert('Error al cargar la librería de PDF. Por favor, recargue la página.');
-    return;
+  // ==========================================================================
+  // 3. UTILIDADES DE UNIDADES Y DIMENSIONES
+  // ==========================================================================
+  function toDisplay(mm) {
+    return state.units === 'in' ? mm / MM_PER_INCH : mm;
   }
 
-  // 1. Capturar snapshot actual del visor 3D
-  renderer.render(scene, camera);
-  const canvasSnapshot = renderer.domElement.toDataURL('image/jpeg', 0.95);
+  function fromDisplay(val) {
+    return state.units === 'in' ? val * MM_PER_INCH : val;
+  }
 
-  const { jsPDF } = window.jspdf;
-  const doc = new jsPDF({
-    orientation: 'portrait',
-    unit: 'mm',
-    format: 'a4'
-  });
+  function fmt(mm, decimals) {
+    const d = decimals !== undefined ? decimals : (state.units === 'in' ? 2 : 1);
+    const v = toDisplay(mm);
+    return Number(v.toFixed(d)).toString();
+  }
 
-  const pageWidth = doc.internal.pageSize.getWidth();
-  const pageHeight = doc.internal.pageSize.getHeight();
-  const margin = 18;
+  function getComputedDims() {
+    const t = Math.max(1, state.thicknessMm);
+    const closed = state.boxState === 'closed';
+    let outerW, outerH, outerD, innerW, innerH, innerD;
 
-  // Fondo sutil blanco / limpio
-  doc.setFillColor(255, 255, 255);
-  doc.rect(0, 0, pageWidth, pageHeight, 'F');
+    if (state.dimMode === 'inside') {
+      innerW = Math.max(t * 3, state.widthMm);
+      innerH = Math.max(t * 3, state.heightMm);
+      innerD = Math.max(t * 3, state.depthMm);
+      outerW = innerW + 2 * t;
+      outerD = innerD + 2 * t;
+      outerH = closed ? innerH + 2 * t : innerH + t;
+    } else {
+      outerW = Math.max(t * 5, state.widthMm);
+      outerH = Math.max(t * 5, state.heightMm);
+      outerD = Math.max(t * 5, state.depthMm);
+      innerW = Math.max(1, outerW - 2 * t);
+      innerD = Math.max(1, outerD - 2 * t);
+      innerH = Math.max(1, closed ? outerH - 2 * t : outerH - t);
+    }
 
-  // Cabecera Técnica
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(15);
-  doc.setTextColor(9, 10, 15);
-  doc.text('STUDIO CAD // REPORTE TÉCNICO DE ESPECIFICACIÓN', margin, 24);
+    return { outerW, outerH, outerD, innerW, innerH, innerD, t, closed };
+  }
 
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9);
-  doc.setTextColor(100, 116, 139);
-  doc.text('Hoja de previsualización y cotización para fabricación de cartelería comercial', margin, 30);
+  // ==========================================================================
+  // 4. GENERADOR GEOMÉTRICO DE BORDES Y PANELES (PLANO / DEDO / RANURA EN T)
+  // ==========================================================================
 
-  // Línea divisoria
-  doc.setDrawColor(226, 232, 240);
-  doc.setLineWidth(0.5);
-  doc.line(margin, 34, pageWidth - margin, 34);
+  /**
+   * Calcula cantidad impar de segmentos interiores para un borde de longitud L.
+   */
+  function getOddSegmentCount(length, t, desiredTab) {
+    const inner = Math.max(t, length - 2 * t);
+    let n = Math.round(inner / Math.max(4, desiredTab));
+    if (n < 1) n = 1;
+    if (n % 2 === 0) n = n > 1 ? n - 1 : 3;
+    return Math.max(1, n);
+  }
 
-  // Metadatos en dos columnas
-  doc.setFontSize(9);
-  doc.setTextColor(9, 10, 15);
+  /**
+   * Índices donde colocar ranuras en T (siempre sobre segmentos impares o pares según el par)
+   */
+  function pickTSlotIndices(n, wantEven) {
+    const candidates = [];
+    for (let i = 0; i < n; i++) {
+      if ((i % 2 === 0) === wantEven) candidates.push(i);
+    }
+    if (candidates.length === 0) return [];
+    if (candidates.length <= 2) return candidates;
+    // Simétrico: primer y último candidato (y centro si el borde es muy largo)
+    if (candidates.length >= 5) {
+      return [candidates[0], candidates[Math.floor(candidates.length / 2)], candidates[candidates.length - 1]];
+    }
+    return [candidates[0], candidates[candidates.length - 1]];
+  }
 
-  // Columna Izquierda
-  doc.setFont('helvetica', 'bold');
-  doc.text('REFERENCIA:', margin, 42);
-  doc.setFont('helvetica', 'normal');
-  doc.text(dom.summaryRef.textContent, margin + 28, 42);
+  /**
+   * Agrega un punto evitando duplicados consecutivos.
+   */
+  function pushPt(pts, x, y) {
+    const rx = Math.round(x * 1000) / 1000;
+    const ry = Math.round(y * 1000) / 1000;
+    if (pts.length > 0) {
+      const last = pts[pts.length - 1];
+      if (Math.abs(last[0] - rx) < 1e-4 && Math.abs(last[1] - ry) < 1e-4) return;
+    }
+    pts.push([rx, ry]);
+  }
 
-  doc.setFont('helvetica', 'bold');
-  doc.text('ESTRUCTURA:', margin, 48);
-  doc.setFont('helvetica', 'normal');
-  doc.text(signConfig.typeName, margin + 28, 48);
+  /**
+   * Traza un borde desde (x0, y0) hasta (x1, y1) en sentido antihorario del panel.
+   * El vector normal hacia AFUERA del panel es (nx, ny).
+   * El vector tangente unitario es (tx, ty).
+   *
+   * Parámetros:
+   *  - startInset / endInset: si el inicio o fin del borde está retraído t (esquina IN)
+   *  - cornerOut: si la zona de esquina [0, t] y [L-t, L] queda en nivel 0 (OUT) o -t (IN)
+   *  - evenOut: si los segmentos pares (0, 2, 4...) sobresalen (OUT) o se retraen (IN)
+   *  - flat: borde recto sin dientes (ej. borde superior cuando la caja está ABIERTA)
+   *  - tslotMode: 'none' | 'slot' | 'hole'
+   */
+  function traceEdge(pts, holes, cfg) {
+    const {
+      x0, y0, x1, y1,
+      t, desiredTab,
+      cornerOut, evenOut,
+      flat = false,
+      startInset = 0,
+      endInset = 0,
+      tslotMode = 'none',
+      panelMinDim = 100,
+      kerfHalf = 0,
+    } = cfg;
 
-  doc.setFont('helvetica', 'bold');
-  doc.text('DIMENSIONES:', margin, 54);
-  doc.setFont('helvetica', 'normal');
-  doc.text(`${signConfig.width} cm (ancho) x ${signConfig.height} cm (alto) x ${signConfig.depth} cm (fondo)`, margin + 28, 54);
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const L = Math.hypot(dx, dy);
+    const tx = dx / L;
+    const ty = dy / L;
+    // Normal hacia afuera para contorno CCW (derecha de la tangente): (ty, -tx)
+    const nx = ty;
+    const ny = -tx;
 
-  // Columna Derecha
-  const col2 = 120;
-  doc.setFont('helvetica', 'bold');
-  doc.text('SUPERFICIE:', col2, 42);
-  doc.setFont('helvetica', 'normal');
-  doc.text(dom.surfaceAreaValue.textContent, col2 + 26, 42);
+    // Función auxiliar: posición a lo largo del borde s en [0, L] y desplazamiento normal off (0 = borde exterior, -t = retraído)
+    const pt = (s, off) => [x0 + tx * s + nx * off, y0 + ty * s + ny * off];
 
-  doc.setFont('helvetica', 'bold');
-  doc.text('ILUMINACIÓN:', col2, 48);
-  doc.setFont('helvetica', 'normal');
-  doc.text(signConfig.lightOn ? 'Módulo LED High-Output IP65' : 'Sin iluminación', col2 + 26, 48);
+    const sStart = startInset;
+    const sEnd = L - endInset;
 
-  doc.setFont('helvetica', 'bold');
-  doc.text('FECHA:', col2, 54);
-  doc.setFont('helvetica', 'normal');
-  doc.text(new Date().toLocaleDateString('es-ES'), col2 + 26, 54);
+    if (flat || state.jointType === 'flat') {
+      const level = cornerOut ? 0 : -t;
+      pushPt(pts, ...pt(sStart, level));
+      pushPt(pts, ...pt(sEnd, level));
+      return;
+    }
 
-  // Línea divisoria
-  doc.line(margin, 60, pageWidth - margin, 60);
+    const n = getOddSegmentCount(L, t, desiredTab);
+    const innerLen = L - 2 * t;
+    const segLen = innerLen / n;
+    const cornerOff = cornerOut ? 0 : -t;
 
-  // Título de la imagen
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10);
-  doc.text('PREVIEW RENDER 3D // ENSAMBLE FINAL', margin, 68);
+    // Determinar segmentos para Ranura en T (en los tramos donde ESTE panel está retraído si tslotMode='slot',
+    // o sobresaliendo si tslotMode='hole')
+    const isTSlot = state.jointType === 'tslot';
+    const slotIndices = isTSlot && tslotMode === 'slot'
+      ? new Set(pickTSlotIndices(n, !evenOut))
+      : new Set();
+    const holeIndices = isTSlot && tslotMode === 'hole'
+      ? new Set(pickTSlotIndices(n, evenOut))
+      : new Set();
 
-  // Incrustar imagen 3D centrada
-  const imgWidth = pageWidth - margin * 2;
-  const imgHeight = (imgWidth * 9) / 16;
-  doc.addImage(canvasSnapshot, 'JPEG', margin, 72, imgWidth, imgHeight);
+    // Parámetros seguros para la ranura en T
+    const boltDia = Math.max(1.5, Math.min(state.boltDiaMm, segLen * 0.45));
+    const nutW = Math.max(boltDia + 1, Math.min(state.nutWidthMm, segLen * 0.85));
+    const nutH = Math.max(1.2, Math.min(state.nutThickMm, panelMinDim * 0.12));
+    const stemDepth = Math.max(nutH + 2.5, Math.min(state.boltLenMm - t, panelMinDim * 0.34));
+    const nutCenter = stemDepth * 0.52;
+    const nutStart = Math.max(1.2, nutCenter - nutH / 2);
+    const nutEnd = Math.min(stemDepth - 1.0, nutCenter + nutH / 2);
 
-  // Caja de notas para fabricación
-  const boxY = 72 + imgHeight + 8;
-  doc.setFillColor(248, 249, 251);
-  doc.rect(margin, boxY, imgWidth, 42, 'F');
-  doc.setDrawColor(226, 232, 240);
-  doc.rect(margin, boxY, imgWidth, 42, 'S');
+    // Inicio de esquina
+    pushPt(pts, ...pt(sStart, cornerOff));
+    pushPt(pts, ...pt(t, cornerOff));
 
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9);
-  doc.setTextColor(9, 10, 15);
-  doc.text('PAUTAS DE FABRICACIÓN E INSTALACIÓN:', margin + 6, boxY + 8);
+    for (let i = 0; i < n; i++) {
+      const segA = t + i * segLen;
+      const segB = segA + segLen;
+      const isOut = (i % 2 === 0) ? evenOut : !evenOut;
+      const off = isOut ? 0 : -t;
 
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.5);
-  doc.setTextColor(75, 85, 99);
-  doc.text('• Chasis estructural en perfilería de aluminio con acabado anodizado negro mate.', margin + 6, boxY + 15);
-  doc.text('• Panel difusor en acrílico colado opalino de 3.2 mm apto para intemperie.', margin + 6, boxY + 21);
-  doc.text('• Conexión eléctrica estanca con fuente switching 12V protegida.', margin + 6, boxY + 27);
-  doc.text('• Gráfica vectorial aplicada mediante impresión UV o vinilo translúcido de alta adhesión.', margin + 6, boxY + 33);
+      // Compensación kerf: ensancha pestañas salientes y angosta ranuras
+      const k = Math.min(kerfHalf, segLen * 0.2);
+      const adjA = i === 0 ? segA : (isOut ? segA - k : segA + k);
+      const adjB = i === n - 1 ? segB : (isOut ? segB + k : segB - k);
 
-  // Pie de página
-  doc.setFontSize(8);
-  doc.setTextColor(156, 163, 175);
-  doc.text('Documento generado automáticamente por Studio CAD Signage Configurator.', margin, pageHeight - 12);
-  doc.text('Página 1 / 1', pageWidth - margin - 18, pageHeight - 12);
+      // Agujero circular de perno en el panel que sobresale (para unir con la ranura en T del panel vecino)
+      if (holeIndices.has(i)) {
+        const midS = (segA + segB) / 2;
+        const [hx, hy] = pt(midS, -t / 2);
+        holes.push({ cx: hx, cy: hy, r: Math.max(0.4, boltDia / 2 - k) });
+      }
 
-  // Descargar archivo
-  const refCode = dom.summaryRef.textContent.replace(/[^a-zA-Z0-9_-]/g, '');
-  doc.save(`Especificacion_Cartel_${refCode}.pdf`);
-}
+      pushPt(pts, ...pt(adjA, off));
 
-// ============================================================================
-// ACTUALIZACIÓN DE MEDIDAS Y TEXTOS
-// ============================================================================
+      // Corte de ranura en T hacia el interior del panel en segmentos retraídos elegidos
+      if (slotIndices.has(i) && !isOut && segLen > nutW + 1.5 && panelMinDim > stemDepth * 2.4) {
+        const mid = (segA + segB) / 2;
+        const halfBolt = Math.max(0.4, boltDia / 2 - k);
+        const halfNut = Math.max(0.8, nutW / 2 - k);
+        const baseOff = off; // -t
 
-function updateDimensions() {
-  const w = signConfig.width;
-  const h = signConfig.height;
-  const d = signConfig.depth;
+        pushPt(pts, ...pt(mid - halfBolt, baseOff));
+        pushPt(pts, ...pt(mid - halfBolt, baseOff - nutStart));
+        pushPt(pts, ...pt(mid - halfNut, baseOff - nutStart));
+        pushPt(pts, ...pt(mid - halfNut, baseOff - nutEnd));
+        pushPt(pts, ...pt(mid - halfBolt, baseOff - nutEnd));
+        pushPt(pts, ...pt(mid - halfBolt, baseOff - stemDepth));
+        pushPt(pts, ...pt(mid + halfBolt, baseOff - stemDepth));
+        pushPt(pts, ...pt(mid + halfBolt, baseOff - nutEnd));
+        pushPt(pts, ...pt(mid + halfNut, baseOff - nutEnd));
+        pushPt(pts, ...pt(mid + halfNut, baseOff - nutStart));
+        pushPt(pts, ...pt(mid + halfBolt, baseOff - nutStart));
+        pushPt(pts, ...pt(mid + halfBolt, baseOff));
+      }
 
-  const areaM2 = ((w * h) / 10000).toFixed(2);
-  dom.surfaceAreaValue.textContent = `${areaM2} m²`;
+      pushPt(pts, ...pt(adjB, off));
+    }
 
-  dom.dispWidth.textContent = `${w} cm`;
-  dom.dispHeight.textContent = `${h} cm`;
-  dom.dispDepth.textContent = `${d} cm`;
+    // Fin de esquina
+    pushPt(pts, ...pt(L - t, cornerOff));
+    pushPt(pts, ...pt(sEnd, cornerOff));
+  }
 
-  dom.hudWidth.textContent = `${(w / 100).toFixed(2)} m`;
-  dom.hudHeight.textContent = `${(h / 100).toFixed(2)} m`;
-  dom.hudDepth.textContent = `${d} cm`;
+  /**
+   * Construye la geometría 2D + transformación 3D de todos los paneles de la caja.
+   */
+  function buildPanels(applyKerf = false) {
+    const { outerW: W, outerH: H, outerD: D, t, closed } = getComputedDims();
+    const tab = state.tabSizeMm;
+    const kerfHalf = applyKerf ? Math.max(0, state.kerfMm / 2) : 0;
+    const panels = [];
 
-  dom.summaryDims.textContent = `${w} × ${h} × ${d} cm`;
-  dom.summaryRef.textContent = `REF // #SIG-${w}${h}`;
+    // ------------------------------------------------------------------------
+    // MODO PLANO (rectángulos exactos con juntas a tope idénticas a la captura)
+    // ------------------------------------------------------------------------
+    if (state.jointType === 'flat') {
+      const wallBottom = t;
+      const wallTop = closed ? H - t : H;
 
-  dom.sliderWidth.value = w;
-  dom.sliderHeight.value = h;
-  dom.sliderDepth.value = d;
+      // Frente y Atrás: ancho completo W, alto entre Base y Tapa
+      const frontBackPts = [
+        [0, wallBottom],
+        [W, wallBottom],
+        [W, wallTop],
+        [0, wallTop],
+      ];
 
-  renderSignCanvas();
-  buildSign3D();
-}
+      // Izquierda y Derecha: profundidad D - 2t (entre Frente y Atrás), alto entre Base y Tapa
+      const leftRightPts = [
+        [t, wallBottom],
+        [D - t, wallBottom],
+        [D - t, wallTop],
+        [t, wallTop],
+      ];
 
-// ============================================================================
-// SERIALIZACIÓN A WHATSAPP
-// ============================================================================
+      // Base y Tapa: huella completa W x D
+      const topBottomPts = [
+        [0, 0],
+        [W, 0],
+        [W, D],
+        [0, D],
+      ];
 
-function sendWhatsAppQuote() {
-  const cleanPhone = signConfig.targetPhone.replace(/[^0-9]/g, '');
-  const areaM2 = ((signConfig.width * signConfig.height) / 10000).toFixed(2);
-  const lightText = signConfig.lightOn ? 'Sí, incluye módulo LED High-Output IP65' : 'No (Sin iluminación)';
+      panels.push({
+        id: 'front', name: 'Frente', frameW: W, frameH: H,
+        points: frontBackPts, holes: [],
+        pos: [0, 0, D / 2 - t / 2], rot: [0, 0, 0], explode: [0, 0, 1],
+      });
+      panels.push({
+        id: 'back', name: 'Atrás', frameW: W, frameH: H,
+        points: frontBackPts, holes: [],
+        pos: [0, 0, -D / 2 + t / 2], rot: [0, 0, 0], explode: [0, 0, -1],
+      });
+      panels.push({
+        id: 'left', name: 'Izquierda', frameW: D, frameH: H,
+        points: leftRightPts, holes: [],
+        pos: [-W / 2 + t / 2, 0, 0], rot: [0, -Math.PI / 2, 0], explode: [-1, 0, 0],
+      });
+      panels.push({
+        id: 'right', name: 'Derecha', frameW: D, frameH: H,
+        points: leftRightPts, holes: [],
+        pos: [W / 2 - t / 2, 0, 0], rot: [0, -Math.PI / 2, 0], explode: [1, 0, 0],
+      });
+      panels.push({
+        id: 'bottom', name: 'Base', frameW: W, frameH: D,
+        points: topBottomPts, holes: [],
+        pos: [0, -H / 2 + t / 2, 0], rot: [Math.PI / 2, 0, 0], explode: [0, -1, 0],
+      });
+      if (closed) {
+        panels.push({
+          id: 'top', name: 'Tapa', frameW: W, frameH: D,
+          points: topBottomPts, holes: [],
+          pos: [0, H / 2 - t / 2, 0], rot: [Math.PI / 2, 0, 0], explode: [0, 1, 0],
+        });
+      }
+      return panels;
+    }
 
-  const message = 
-`👋 *Hola! Deseo cotizar la fabricación de este cartel comercial:*
+    // ------------------------------------------------------------------------
+    // MODOS DEDO Y RANURA EN T (encastre exacto en las 12 aristas y 8 esquinas)
+    // ------------------------------------------------------------------------
 
-📋 *Tipo:* ${signConfig.typeName}
-📐 *Medidas:* ${signConfig.width} cm (ancho) × ${signConfig.height} cm (alto) × ${signConfig.depth} cm (espesor)
-📏 *Superficie:* ${areaM2} m² (${(signConfig.width/100).toFixed(2)} m × ${(signConfig.height/100).toFixed(2)} m)
-💡 *Iluminación:* ${lightText}
-🖼️ *Gráfica:* ${signConfig.uploadedImage ? 'Logo propio cargado' : 'Diseño estándar'}
-🔖 *Código:* ${dom.summaryRef.textContent}
+    // 1. FRENTE y ATRÁS (W x H) — dueños de las 8 esquinas exteriores
+    const makeFrontBack = () => {
+      const pts = [];
+      const holes = [];
+      const minDim = Math.min(W, H);
+      // Borde inferior (X: 0 -> W): esquinas OUT, pares IN (recibe Base)
+      traceEdge(pts, holes, {
+        x0: 0, y0: 0, x1: W, y1: 0, t, desiredTab: tab,
+        cornerOut: true, evenOut: false, tslotMode: 'slot', panelMinDim: minDim, kerfHalf,
+      });
+      // Borde derecho (Y: 0 -> H): esquinas OUT, pares IN (recibe Derecha)
+      traceEdge(pts, holes, {
+        x0: W, y0: 0, x1: W, y1: H, t, desiredTab: tab,
+        cornerOut: true, evenOut: false, tslotMode: 'slot', panelMinDim: minDim, kerfHalf,
+      });
+      // Borde superior (X: W -> 0): si cerrado, esquinas OUT, pares IN; si abierto, recto
+      traceEdge(pts, holes, {
+        x0: W, y0: H, x1: 0, y1: H, t, desiredTab: tab,
+        cornerOut: true, evenOut: false, flat: !closed,
+        tslotMode: closed ? 'slot' : 'none', panelMinDim: minDim, kerfHalf,
+      });
+      // Borde izquierdo (Y: H -> 0): esquinas OUT, pares IN (recibe Izquierda)
+      traceEdge(pts, holes, {
+        x0: 0, y0: H, x1: 0, y1: 0, t, desiredTab: tab,
+        cornerOut: true, evenOut: false, tslotMode: 'slot', panelMinDim: minDim, kerfHalf,
+      });
+      return { pts, holes };
+    };
 
-¿Podrían indicarme costo aproximado y tiempos de fabricación? ¡Muchas gracias!`;
+    // 2. BASE y TAPA (W x D) — esquinas IN, pares OUT en los 4 lados
+    const makeTopBottom = () => {
+      const pts = [];
+      const holes = [];
+      const minDim = Math.min(W, D);
+      // Borde trasero (v=0, u: 0 -> W)
+      traceEdge(pts, holes, {
+        x0: 0, y0: 0, x1: W, y1: 0, t, desiredTab: tab,
+        cornerOut: false, evenOut: true, startInset: t, endInset: t,
+        tslotMode: 'hole', panelMinDim: minDim, kerfHalf,
+      });
+      // Borde derecho (u=W, v: 0 -> D)
+      traceEdge(pts, holes, {
+        x0: W, y0: 0, x1: W, y1: D, t, desiredTab: tab,
+        cornerOut: false, evenOut: true, startInset: t, endInset: t,
+        tslotMode: 'hole', panelMinDim: minDim, kerfHalf,
+      });
+      // Borde frontal (v=D, u: W -> 0)
+      traceEdge(pts, holes, {
+        x0: W, y0: D, x1: 0, y1: D, t, desiredTab: tab,
+        cornerOut: false, evenOut: true, startInset: t, endInset: t,
+        tslotMode: 'hole', panelMinDim: minDim, kerfHalf,
+      });
+      // Borde izquierdo (u=0, v: D -> 0)
+      traceEdge(pts, holes, {
+        x0: 0, y0: D, x1: 0, y1: 0, t, desiredTab: tab,
+        cornerOut: false, evenOut: true, startInset: t, endInset: t,
+        tslotMode: 'hole', panelMinDim: minDim, kerfHalf,
+      });
+      return { pts, holes };
+    };
 
-  window.open(`https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`, '_blank');
-}
+    // 3. IZQUIERDA y DERECHA (D x H) — u en [t, D-t] en esquinas
+    const makeLeftRight = () => {
+      const pts = [];
+      const holes = [];
+      const minDim = Math.min(D, H);
+      // Borde inferior (v=0, u: 0 -> D): esquinas IN, pares IN (complemento de Base)
+      traceEdge(pts, holes, {
+        x0: 0, y0: 0, x1: D, y1: 0, t, desiredTab: tab,
+        cornerOut: false, evenOut: false, startInset: t, endInset: t,
+        tslotMode: 'slot', panelMinDim: minDim, kerfHalf,
+      });
+      // Borde frontal (u=D, v: 0 -> H): esquinas IN, pares OUT (complemento de Frente)
+      traceEdge(pts, holes, {
+        x0: D, y0: 0, x1: D, y1: H, t, desiredTab: tab,
+        cornerOut: false, evenOut: true, startInset: t, endInset: closed ? t : 0,
+        tslotMode: 'hole', panelMinDim: minDim, kerfHalf,
+      });
+      // Borde superior (v=H, u: D -> 0): si cerrado esquinas IN pares IN; si abierto recto en v=H
+      traceEdge(pts, holes, {
+        x0: D, y0: H, x1: 0, y1: H, t, desiredTab: tab,
+        cornerOut: !closed, evenOut: false, flat: !closed,
+        startInset: t, endInset: t,
+        tslotMode: closed ? 'slot' : 'none', panelMinDim: minDim, kerfHalf,
+      });
+      // Borde trasero (u=0, v: H -> 0): esquinas IN, pares OUT (complemento de Atrás)
+      traceEdge(pts, holes, {
+        x0: 0, y0: H, x1: 0, y1: 0, t, desiredTab: tab,
+        cornerOut: false, evenOut: true, startInset: closed ? t : 0, endInset: t,
+        tslotMode: 'hole', panelMinDim: minDim, kerfHalf,
+      });
+      return { pts, holes };
+    };
 
-// ============================================================================
-// EVENT LISTENERS
-// ============================================================================
+    const fb = makeFrontBack();
+    const lr = makeLeftRight();
+    const tb = makeTopBottom();
 
-function setupEventListeners() {
-  // 1. Selector de Tipos de Cartel
-  dom.signTypeSelector.querySelectorAll('.clean-card').forEach(card => {
-    card.addEventListener('click', () => {
-      dom.signTypeSelector.querySelectorAll('.clean-card').forEach(c => c.classList.remove('active'));
-      card.classList.add('active');
-      signConfig.type = card.dataset.type;
-      signConfig.typeName = card.querySelector('.card-title').textContent;
-      buildSign3D();
+    panels.push({
+      id: 'front', name: 'Frente', frameW: W, frameH: H,
+      points: fb.pts, holes: fb.holes,
+      pos: [0, 0, D / 2 - t / 2], rot: [0, 0, 0], explode: [0, 0, 1],
     });
-  });
+    panels.push({
+      id: 'back', name: 'Atrás', frameW: W, frameH: H,
+      points: fb.pts, holes: fb.holes,
+      pos: [0, 0, -D / 2 + t / 2], rot: [0, 0, 0], explode: [0, 0, -1],
+    });
+    panels.push({
+      id: 'left', name: 'Izquierda', frameW: D, frameH: H,
+      points: lr.pts, holes: lr.holes,
+      pos: [-W / 2 + t / 2, 0, 0], rot: [0, -Math.PI / 2, 0], explode: [-1, 0, 0],
+    });
+    panels.push({
+      id: 'right', name: 'Derecha', frameW: D, frameH: H,
+      points: lr.pts, holes: lr.holes,
+      pos: [W / 2 - t / 2, 0, 0], rot: [0, -Math.PI / 2, 0], explode: [1, 0, 0],
+    });
+    panels.push({
+      id: 'bottom', name: 'Base', frameW: W, frameH: D,
+      points: tb.pts, holes: tb.holes,
+      pos: [0, -H / 2 + t / 2, 0], rot: [Math.PI / 2, 0, 0], explode: [0, -1, 0],
+    });
+    if (closed) {
+      panels.push({
+        id: 'top', name: 'Tapa', frameW: W, frameH: D,
+        points: tb.pts, holes: tb.holes,
+        pos: [0, H / 2 - t / 2, 0], rot: [Math.PI / 2, 0, 0], explode: [0, 1, 0],
+      });
+    }
 
-  // 2. Selector de Presets de Medidas
-  dom.presetPillsRow.querySelectorAll('.preset-pill').forEach(pill => {
-    pill.addEventListener('click', () => {
-      dom.presetPillsRow.querySelectorAll('.preset-pill').forEach(p => p.classList.remove('active'));
-      pill.classList.add('active');
+    return panels;
+  }
 
-      if (pill.id === 'btnCustomSize') {
-        signConfig.isCustomSize = true;
-      } else {
-        signConfig.isCustomSize = false;
-        signConfig.width = parseInt(pill.dataset.w, 10);
-        signConfig.height = parseInt(pill.dataset.h, 10);
-        signConfig.depth = parseInt(pill.dataset.d, 10);
-        updateDimensions();
+  // ==========================================================================
+  // 5. MOTOR 3D THREE.JS (CAJA AMARILLA CON BORDES NEGROS SOBRE FONDO AZUL)
+  // ==========================================================================
+  let scene, camera, renderer, controls, boxGroup;
+  let hasInitialCamera = false;
+
+  function initThree() {
+    const container = dom.canvasMount;
+    const width = container.clientWidth || 800;
+    const height = container.clientHeight || 600;
+
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x89B4F8);
+
+    camera = new THREE.PerspectiveCamera(32, width / height, 0.1, 10000);
+
+    renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    renderer.setSize(width, height);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    container.appendChild(renderer.domElement);
+
+    controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.rotateSpeed = 0.75;
+    controls.zoomSpeed = 0.9;
+    controls.minDistance = 40;
+    controls.maxDistance = 4000;
+
+    // Iluminación calibrada para igualar el tono amarillo cálido de la captura:
+    // Tapa clara (#FAD96E), frente-izq más ocre (#E3A61E), frente-der medio (#EDB830)
+    const ambient = new THREE.AmbientLight(0xffffff, 0.68);
+    scene.add(ambient);
+
+    const topLight = new THREE.DirectionalLight(0xfffdf2, 0.58);
+    topLight.position.set(120, 420, 140);
+    scene.add(topLight);
+
+    const rightLight = new THREE.DirectionalLight(0xfff6dc, 0.24);
+    rightLight.position.set(350, 90, 160);
+    scene.add(rightLight);
+
+    const fillLight = new THREE.DirectionalLight(0xdce9ff, 0.12);
+    fillLight.position.set(-280, -140, -240);
+    scene.add(fillLight);
+
+    boxGroup = new THREE.Group();
+    scene.add(boxGroup);
+
+    window.addEventListener('resize', onResize);
+    animate();
+  }
+
+  function onResize() {
+    const width = dom.canvasMount.clientWidth || 1;
+    const height = dom.canvasMount.clientHeight || 1;
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
+    renderer.setSize(width, height);
+  }
+
+  function resetCamera() {
+    const { outerW, outerH, outerD } = getComputedDims();
+    const maxDim = Math.max(outerW, outerH, outerD, 100);
+    const dist = maxDim * 2.55;
+    // Ángulo 3/4 clásico exactamente igual a la captura
+    camera.position.set(dist * 0.62, dist * 0.44, dist * 0.78);
+    controls.target.set(0, 0, 0);
+    controls.update();
+  }
+
+  function clearBoxGroup() {
+    while (boxGroup.children.length > 0) {
+      const obj = boxGroup.children[0];
+      boxGroup.remove(obj);
+      obj.traverse((child) => {
+        if (child.geometry) child.geometry.dispose();
+        if (child.material) {
+          if (Array.isArray(child.material)) child.material.forEach((m) => m.dispose());
+          else child.material.dispose();
+        }
+      });
+    }
+  }
+
+  function rebuildBox3D() {
+    clearBoxGroup();
+
+    const { outerW, outerH, outerD, innerW, innerH, innerD, t } = getComputedDims();
+    const panels = buildPanels();
+    const explodeOffset = state.exploded ? Math.max(outerW, outerH, outerD) * 0.16 : 0;
+
+    // Material amarillo cálido mate con polygonOffset para evitar z-fighting con aristas negras
+    const panelMaterial = new THREE.MeshLambertMaterial({
+      color: 0xEAB22B,
+      polygonOffset: true,
+      polygonOffsetFactor: 1,
+      polygonOffsetUnits: 1,
+    });
+
+    const edgeMaterial = new THREE.LineBasicMaterial({
+      color: 0x000000,
+    });
+
+    for (const p of panels) {
+      if (!p.points || p.points.length < 3) continue;
+
+      const shape = new THREE.Shape();
+      shape.moveTo(p.points[0][0], p.points[0][1]);
+      for (let i = 1; i < p.points.length; i++) {
+        shape.lineTo(p.points[i][0], p.points[i][1]);
+      }
+      shape.closePath();
+
+      // Perforaciones circulares (Ranura en T)
+      for (const h of p.holes) {
+        const holePath = new THREE.Path();
+        holePath.absarc(h.cx, h.cy, h.r, 0, Math.PI * 2, true);
+        shape.holes.push(holePath);
+      }
+
+      const geo = new THREE.ExtrudeGeometry(shape, {
+        depth: t,
+        bevelEnabled: false,
+        curveSegments: 16,
+      });
+
+      // Centrar en el marco del panel
+      geo.translate(-p.frameW / 2, -p.frameH / 2, -t / 2);
+
+      const mesh = new THREE.Mesh(geo, panelMaterial);
+      const edgesGeo = new THREE.EdgesGeometry(geo, 18);
+      const edgesLine = new THREE.LineSegments(edgesGeo, edgeMaterial);
+      mesh.add(edgesLine);
+
+      mesh.position.set(
+        p.pos[0] + p.explode[0] * explodeOffset,
+        p.pos[1] + p.explode[1] * explodeOffset,
+        p.pos[2] + p.explode[2] * explodeOffset
+      );
+      mesh.rotation.set(p.rot[0], p.rot[1], p.rot[2]);
+
+      boxGroup.add(mesh);
+    }
+
+    if (!hasInitialCamera) {
+      resetCamera();
+      hasInitialCamera = true;
+    }
+
+    // Actualizar HUD de dimensiones
+    const u = state.units === 'in' ? 'in' : 'mm';
+    dom.hudOuter.textContent = `Ext: ${fmt(outerW)} × ${fmt(outerH)} × ${fmt(outerD)} ${u}`;
+    dom.hudInner.textContent = `Int: ${fmt(innerW)} × ${fmt(innerH)} × ${fmt(innerD)} ${u}`;
+  }
+
+  function animate() {
+    requestAnimationFrame(animate);
+    controls.update();
+    renderer.render(scene, camera);
+  }
+
+  // ==========================================================================
+  // 6. GENERADOR DE PLANOS 2D (SVG, DXF AUTOCAD R12, PDF)
+  // ==========================================================================
+
+  /**
+   * Calcula el bounding box real de un panel y distribuye los 5 o 6 paneles en grilla 3x2.
+   */
+  function layoutPanels2D() {
+    const panels = buildPanels(true);
+    const gap = 12; // mm entre piezas
+    const margin = 12;
+
+    const boxes = panels.map((p) => {
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const [x, y] of p.points) {
+        if (x < minX) minX = x;
+        if (y < minY) minY = y;
+        if (x > maxX) maxX = x;
+        if (y > maxY) maxY = y;
+      }
+      return {
+        panel: p,
+        minX, minY,
+        w: maxX - minX,
+        h: maxY - minY,
+      };
+    });
+
+    // Distribuir en 2 filas de hasta 3 paneles
+    const row1 = boxes.slice(0, 3);
+    const row2 = boxes.slice(3);
+
+    const row1H = Math.max(...row1.map((b) => b.h));
+    const row2H = row2.length > 0 ? Math.max(...row2.map((b) => b.h)) : 0;
+
+    const placed = [];
+    let cursorX = margin;
+    for (const b of row1) {
+      placed.push({ ...b, ox: cursorX - b.minX, oy: margin - b.minY, boxX: cursorX, boxY: margin });
+      cursorX += b.w + gap;
+    }
+    const row1W = cursorX - gap + margin;
+
+    cursorX = margin;
+    const row2Y = margin + row1H + gap;
+    for (const b of row2) {
+      placed.push({ ...b, ox: cursorX - b.minX, oy: row2Y - b.minY, boxX: cursorX, boxY: row2Y });
+      cursorX += b.w + gap;
+    }
+    const row2W = row2.length > 0 ? cursorX - gap + margin : 0;
+
+    const totalW = Math.max(row1W, row2W);
+    const totalH = row2.length > 0 ? row2Y + row2H + margin : margin * 2 + row1H;
+
+    return { placed, totalW, totalH };
+  }
+
+  function generateSVGString() {
+    const { placed, totalW, totalH } = layoutPanels2D();
+    const strokeColor = state.lineColor || '#000000';
+    const strokeW = Math.max(0.25, Math.min(totalW, totalH) * 0.0018).toFixed(2);
+    const fontSize = Math.max(7, Math.min(totalW, totalH) * 0.022).toFixed(1);
+
+    let body = '';
+    for (const item of placed) {
+      const { panel, ox, oy, boxX, boxY, w, h } = item;
+      const ptsStr = panel.points
+        .map(([x, y]) => `${(x + ox).toFixed(3)},${(y + oy).toFixed(3)}`)
+        .join(' ');
+
+      body += `  <g id="panel-${panel.id}">\n`;
+      body += `    <polygon points="${ptsStr}" fill="#FFF9E6" fill-opacity="0.35" stroke="${strokeColor}" stroke-width="${strokeW}" />\n`;
+
+      for (const hole of panel.holes) {
+        body += `    <circle cx="${(hole.cx + ox).toFixed(3)}" cy="${(hole.cy + oy).toFixed(3)}" r="${hole.r.toFixed(3)}" fill="none" stroke="${strokeColor}" stroke-width="${strokeW}" />\n`;
+      }
+
+      if (state.showLabels) {
+        const cx = (boxX + w / 2).toFixed(2);
+        const cy = (boxY + h / 2).toFixed(2);
+        const dimLabel = `${fmt(w)}×${fmt(h)} ${state.units}`;
+        body += `    <text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="middle" font-family="Montserrat, Arial, sans-serif" font-size="${fontSize}" font-weight="700" fill="#1E293B">${panel.name.toUpperCase()}</text>\n`;
+        body += `    <text x="${cx}" y="${(Number(cy) + Number(fontSize) * 1.25).toFixed(2)}" text-anchor="middle" dominant-baseline="middle" font-family="monospace" font-size="${(Number(fontSize) * 0.72).toFixed(1)}" fill="#475569">${dimLabel}</text>\n`;
+      }
+
+      body += `  </g>\n`;
+    }
+
+    return [
+      `<?xml version="1.0" encoding="UTF-8"?>`,
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${totalW.toFixed(2)}mm" height="${totalH.toFixed(2)}mm" viewBox="0 0 ${totalW.toFixed(2)} ${totalH.toFixed(2)}">`,
+      `  <!-- Generador de Cajas 3D | Kerf: ${state.kerfMm}mm | Unión: ${state.jointType} -->`,
+      body + `</svg>`,
+    ].join('\n');
+  }
+
+  function generateDXFString() {
+    const { placed, totalH } = layoutPanels2D();
+    const lines = [
+      '0', 'SECTION',
+      '2', 'HEADER',
+      '9', '$INSUNITS', '70', '4', // 4 = milímetros
+      '0', 'ENDSEC',
+      '0', 'SECTION',
+      '2', 'ENTITIES',
+    ];
+
+    for (const item of placed) {
+      const { panel, ox, oy } = item;
+      const pts = panel.points;
+      for (let i = 0; i < pts.length; i++) {
+        const [x1, y1] = pts[i];
+        const [x2, y2] = pts[(i + 1) % pts.length];
+        lines.push(
+          '0', 'LINE',
+          '8', 'CUT',
+          '10', (x1 + ox).toFixed(4),
+          '20', (totalH - (y1 + oy)).toFixed(4),
+          '30', '0.0',
+          '11', (x2 + ox).toFixed(4),
+          '21', (totalH - (y2 + oy)).toFixed(4),
+          '31', '0.0'
+        );
+      }
+      for (const hole of panel.holes) {
+        lines.push(
+          '0', 'CIRCLE',
+          '8', 'CUT',
+          '10', (hole.cx + ox).toFixed(4),
+          '20', (totalH - (hole.cy + oy)).toFixed(4),
+          '30', '0.0',
+          '40', hole.r.toFixed(4)
+        );
+      }
+    }
+
+    lines.push('0', 'ENDSEC', '0', 'EOF');
+    return lines.join('\r\n');
+  }
+
+  function downloadBlob(content, filename, mimeType) {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function getFileBaseName() {
+    const { outerW, outerH, outerD, t } = getComputedDims();
+    return `caja_${Math.round(outerW)}x${Math.round(outerH)}x${Math.round(outerD)}_t${t}mm_${state.jointType}`;
+  }
+
+  function downloadPDF() {
+    if (!window.jspdf || !window.jspdf.jsPDF) {
+      alert('No se pudo cargar el módulo PDF. Probá descargando el archivo SVG o DXF.');
+      return;
+    }
+
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+    const { outerW, outerH, outerD, innerW, innerH, innerD, t, closed } = getComputedDims();
+    const { placed, totalW, totalH } = layoutPanels2D();
+
+    // Encabezado técnico
+    doc.setFillColor(14, 23, 40);
+    doc.rect(0, 0, 297, 22, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(13);
+    doc.text('PLANO DE CORTE — CAJA PARAMÉTRICA 3D', 12, 10);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    const jointLabel = state.jointType === 'flat' ? 'PLANO' : state.jointType === 'finger' ? 'DEDO' : 'RANURA EN T';
+    doc.text(
+      `Exterior: ${fmt(outerW)} x ${fmt(outerH)} x ${fmt(outerD)} ${state.units}  |  Interior: ${fmt(innerW)} x ${fmt(innerH)} x ${fmt(innerD)} ${state.units}  |  Espesor: ${fmt(t)} ${state.units}  |  ${closed ? 'CERRADA (6 piezas)' : 'ABIERTA (5 piezas)'}  |  Unión: ${jointLabel}`,
+      12, 17
+    );
+
+    // Escalar plano al área imprimible (273 x 170 mm)
+    const availW = 273;
+    const availH = 168;
+    const scale = Math.min(availW / totalW, availH / totalH, 1);
+    const offsetX = 12 + (availW - totalW * scale) / 2;
+    const offsetY = 28 + (availH - totalH * scale) / 2;
+
+    doc.setDrawColor(0, 0, 0);
+    doc.setLineWidth(0.25);
+
+    for (const item of placed) {
+      const { panel, ox, oy, boxX, boxY, w, h } = item;
+      const pts = panel.points;
+      for (let i = 0; i < pts.length; i++) {
+        const [x1, y1] = pts[i];
+        const [x2, y2] = pts[(i + 1) % pts.length];
+        doc.line(
+          offsetX + (x1 + ox) * scale,
+          offsetY + (y1 + oy) * scale,
+          offsetX + (x2 + ox) * scale,
+          offsetY + (y2 + oy) * scale
+        );
+      }
+      for (const hole of panel.holes) {
+        doc.circle(
+          offsetX + (hole.cx + ox) * scale,
+          offsetY + (hole.cy + oy) * scale,
+          hole.r * scale
+        );
+      }
+      if (state.showLabels) {
+        doc.setTextColor(30, 41, 59);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8);
+        doc.text(
+          `${panel.name.toUpperCase()} (${fmt(w)}x${fmt(h)})`,
+          offsetX + (boxX + w / 2) * scale,
+          offsetY + (boxY + h / 2) * scale,
+          { align: 'center' }
+        );
+      }
+    }
+
+    doc.setTextColor(100, 116, 139);
+    doc.setFontSize(7.5);
+    doc.text(`Escala en hoja: ${(scale * 100).toFixed(1)}%  —  Para corte láser 1:1 exacto utilizar el archivo SVG o DXF.`, 12, 203);
+
+    doc.save(`${getFileBaseName()}.pdf`);
+  }
+
+  function renderPlanModalPreview() {
+    const { outerW, outerH, outerD, t, closed } = getComputedDims();
+    const u = state.units;
+    const count = closed ? 6 : 5;
+    dom.modalSpecsSubtitle.textContent =
+      `Exterior: ${fmt(outerW)} × ${fmt(outerH)} × ${fmt(outerD)} ${u}  •  Espesor: ${fmt(t)} ${u}  •  ${count} paneles`;
+    dom.planPreviewWrap.innerHTML = generateSVGString();
+  }
+
+  // ==========================================================================
+  // 7. SINCRONIZACIÓN DE UI Y EVENTOS
+  // ==========================================================================
+  function syncInputsFromState() {
+    const isInch = state.units === 'in';
+    const step = isInch ? 0.1 : 1;
+    const minVal = isInch ? 1 : 20;
+    const maxVal = isInch ? 80 : 2000;
+    const sliderMin = isInch ? 1.5 : 30;
+    const sliderMax = isInch ? 24 : 600;
+
+    document.querySelectorAll('[data-unit-label]').forEach((el) => {
+      el.textContent = isInch ? 'pulg' : 'mm';
+    });
+
+    const pairs = [
+      [dom.inputWidth, dom.sliderWidth, state.widthMm],
+      [dom.inputHeight, dom.sliderHeight, state.heightMm],
+      [dom.inputDepth, dom.sliderDepth, state.depthMm],
+    ];
+
+    for (const [inp, sld, mm] of pairs) {
+      inp.step = step;
+      inp.min = minVal;
+      inp.max = maxVal;
+      inp.value = fmt(mm);
+
+      sld.step = step;
+      sld.min = sliderMin;
+      sld.max = sliderMax;
+      sld.value = Math.min(sliderMax, Math.max(sliderMin, toDisplay(mm))).toFixed(isInch ? 1 : 0);
+    }
+
+    dom.inputThickness.step = isInch ? 0.02 : 0.5;
+    dom.inputThickness.value = fmt(state.thicknessMm, isInch ? 2 : 1);
+
+    dom.sliderTabSize.min = isInch ? 0.25 : 6;
+    dom.sliderTabSize.max = isInch ? 2.5 : 60;
+    dom.sliderTabSize.step = isInch ? 0.05 : 1;
+    dom.sliderTabSize.value = toDisplay(state.tabSizeMm).toFixed(isInch ? 2 : 0);
+    dom.tabSizeReadout.textContent = `${fmt(state.tabSizeMm)} ${isInch ? 'pulg' : 'mm'}`;
+
+    dom.inputBoltDia.value = fmt(state.boltDiaMm, isInch ? 2 : 1);
+    dom.inputBoltLen.value = fmt(state.boltLenMm, isInch ? 2 : 1);
+    dom.inputNutWidth.value = fmt(state.nutWidthMm, isInch ? 2 : 1);
+    dom.inputNutThick.value = fmt(state.nutThickMm, isInch ? 2 : 1);
+
+    // Mostrar u ocultar paneles condicionales según el tipo de unión
+    dom.fingerOptionsPanel.classList.toggle('hidden', state.jointType === 'flat');
+    dom.tslotOptionsPanel.classList.toggle('hidden', state.jointType !== 'tslot');
+  }
+
+  function bindEvents() {
+    // Controles segmentados (Unidades, Exterior/Interior, Abierto/Cerrado, Plano/Dedo/Ranura, Etiquetas)
+    document.querySelectorAll('.seg-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const group = btn.dataset.group;
+        const value = btn.dataset.value;
+
+        document.querySelectorAll(`.seg-btn[data-group="${group}"]`).forEach((b) => {
+          b.classList.toggle('active', b === btn);
+        });
+
+        if (group === 'units') {
+          state.units = value;
+          syncInputsFromState();
+          rebuildBox3D();
+        } else if (group === 'dimMode') {
+          state.dimMode = value;
+          rebuildBox3D();
+        } else if (group === 'boxState') {
+          state.boxState = value;
+          rebuildBox3D();
+        } else if (group === 'jointType') {
+          state.jointType = value;
+          syncInputsFromState();
+          rebuildBox3D();
+        } else if (group === 'showLabels') {
+          state.showLabels = value === 'yes';
+          if (!dom.downloadModal.classList.contains('hidden')) {
+            renderPlanModalPreview();
+          }
+        }
+      });
+    });
+
+    // Helper para enlazar número + slider
+    const bindDimPair = (inputEl, sliderEl, prop) => {
+      const updateFromVal = (raw) => {
+        const num = parseFloat(raw);
+        if (isNaN(num) || num <= 0) return;
+        state[prop] = Math.max(15, Math.min(2500, fromDisplay(num)));
+        rebuildBox3D();
+      };
+
+      inputEl.addEventListener('input', () => {
+        updateFromVal(inputEl.value);
+        const disp = toDisplay(state[prop]);
+        sliderEl.value = Math.min(parseFloat(sliderEl.max), Math.max(parseFloat(sliderEl.min), disp));
+      });
+
+      sliderEl.addEventListener('input', () => {
+        updateFromVal(sliderEl.value);
+        inputEl.value = fmt(state[prop]);
+      });
+    };
+
+    bindDimPair(dom.inputWidth, dom.sliderWidth, 'widthMm');
+    bindDimPair(dom.inputHeight, dom.sliderHeight, 'heightMm');
+    bindDimPair(dom.inputDepth, dom.sliderDepth, 'depthMm');
+
+    // Espesor del material
+    dom.selectThickness.addEventListener('change', () => {
+      if (dom.selectThickness.value !== 'custom') {
+        state.thicknessMm = parseFloat(dom.selectThickness.value);
+        dom.inputThickness.value = fmt(state.thicknessMm, state.units === 'in' ? 2 : 1);
+        rebuildBox3D();
       }
     });
-  });
 
-  // 3. Sliders libres
-  dom.sliderWidth.addEventListener('input', (e) => {
-    signConfig.width = parseInt(e.target.value, 10);
-    activateCustomSizePill();
-    updateDimensions();
-  });
+    dom.inputThickness.addEventListener('input', () => {
+      const val = parseFloat(dom.inputThickness.value);
+      if (isNaN(val) || val <= 0) return;
+      state.thicknessMm = Math.max(1, Math.min(50, fromDisplay(val)));
+      dom.selectThickness.value = 'custom';
+      rebuildBox3D();
+    });
 
-  dom.sliderHeight.addEventListener('input', (e) => {
-    signConfig.height = parseInt(e.target.value, 10);
-    activateCustomSizePill();
-    updateDimensions();
-  });
+    // Tamaño de pestaña (DEDO / RANURA EN T)
+    dom.sliderTabSize.addEventListener('input', () => {
+      const val = parseFloat(dom.sliderTabSize.value);
+      if (isNaN(val)) return;
+      state.tabSizeMm = Math.max(5, fromDisplay(val));
+      dom.tabSizeReadout.textContent = `${fmt(state.tabSizeMm)} ${state.units === 'in' ? 'pulg' : 'mm'}`;
+      rebuildBox3D();
+    });
 
-  dom.sliderDepth.addEventListener('input', (e) => {
-    signConfig.depth = parseInt(e.target.value, 10);
-    activateCustomSizePill();
-    updateDimensions();
-  });
+    // Parámetros de Ranura en T
+    const bindMini = (el, prop, minMm) => {
+      el.addEventListener('input', () => {
+        const val = parseFloat(el.value);
+        if (isNaN(val) || val <= 0) return;
+        state[prop] = Math.max(minMm, fromDisplay(val));
+        rebuildBox3D();
+      });
+    };
+    bindMini(dom.inputBoltDia, 'boltDiaMm', 1.5);
+    bindMini(dom.inputBoltLen, 'boltLenMm', 6);
+    bindMini(dom.inputNutWidth, 'nutWidthMm', 3);
+    bindMini(dom.inputNutThick, 'nutThickMm', 1);
 
-  function activateCustomSizePill() {
-    dom.presetPillsRow.querySelectorAll('.preset-pill').forEach(p => p.classList.remove('active'));
-    dom.btnCustomSize.classList.add('active');
-    signConfig.isCustomSize = true;
+    // Controles del viewport 3D
+    dom.btnExplode.addEventListener('click', () => {
+      state.exploded = !state.exploded;
+      dom.btnExplode.classList.toggle('active', state.exploded);
+      rebuildBox3D();
+    });
+
+    dom.btnResetCam.addEventListener('click', () => {
+      resetCamera();
+    });
+
+    // Modal de descarga
+    dom.btnOpenDownload.addEventListener('click', () => {
+      renderPlanModalPreview();
+      dom.downloadModal.classList.remove('hidden');
+    });
+
+    dom.btnCloseModal.addEventListener('click', () => {
+      dom.downloadModal.classList.add('hidden');
+    });
+
+    dom.downloadModal.addEventListener('click', (e) => {
+      if (e.target === dom.downloadModal) {
+        dom.downloadModal.classList.add('hidden');
+      }
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !dom.downloadModal.classList.contains('hidden')) {
+        dom.downloadModal.classList.add('hidden');
+      }
+    });
+
+    dom.inputKerf.addEventListener('input', () => {
+      const v = parseFloat(dom.inputKerf.value);
+      state.kerfMm = isNaN(v) ? 0 : Math.max(0, fromDisplay(v));
+      renderPlanModalPreview();
+    });
+
+    dom.selectLineColor.addEventListener('change', () => {
+      state.lineColor = dom.selectLineColor.value;
+      renderPlanModalPreview();
+    });
+
+    dom.btnDownloadSVG.addEventListener('click', () => {
+      downloadBlob(generateSVGString(), `${getFileBaseName()}.svg`, 'image/svg+xml;charset=utf-8');
+    });
+
+    dom.btnDownloadDXF.addEventListener('click', () => {
+      downloadBlob(generateDXFString(), `${getFileBaseName()}.dxf`, 'application/dxf;charset=utf-8');
+    });
+
+    dom.btnDownloadPDF.addEventListener('click', () => {
+      downloadPDF();
+    });
   }
 
-  // 4. Carga de archivo proxy
-  dom.fileLogoUpload.addEventListener('change', (e) => {
-    if (e.target.files && e.target.files[0]) {
-      handleImageUpload(e.target.files[0]);
-    }
-  });
-
-  dom.btnRemoveLogo.addEventListener('click', (e) => {
-    e.stopPropagation();
-    signConfig.uploadedImage = null;
-    signConfig.uploadedFileName = '';
-    dom.uploadActiveState.classList.add('hidden');
-    dom.uploadEmptyState.classList.remove('hidden');
-    dom.fileLogoUpload.value = '';
-    renderSignCanvas();
-  });
-
-  // 5. Toggle de Iluminación LED
-  dom.btnLightOn.addEventListener('click', () => {
-    signConfig.lightOn = true;
-    dom.btnLightOn.classList.add('active');
-    dom.btnLightOff.classList.remove('active');
-    dom.ledStatusText.textContent = 'Activo — 6500K blanco puro';
-    buildSign3D();
-  });
-
-  dom.btnLightOff.addEventListener('click', () => {
-    signConfig.lightOn = false;
-    dom.btnLightOff.classList.add('active');
-    dom.btnLightOn.classList.remove('active');
-    dom.ledStatusText.textContent = 'Inactivo — Estructura sin iluminación';
-    buildSign3D();
-  });
-
-  // 6. Conmutación 3D / 2D
-  dom.btnView3D.addEventListener('click', () => setViewMode('3d'));
-  dom.btnView2D.addEventListener('click', () => setViewMode('2d'));
-
-  // 7. Toggle de Rotación Automática
-  dom.btnToggleRotate.addEventListener('click', () => {
-    signConfig.isRotating = !signConfig.isRotating;
-    controls.autoRotate = signConfig.isRotating && signConfig.viewMode === '3d';
-    dom.rotateStatusText.textContent = signConfig.isRotating ? 'Rotación Activa' : 'Pausado';
-    dom.btnToggleRotate.querySelector('.status-dot').classList.toggle('paused', !signConfig.isRotating);
-  });
-
-  dom.btnResetView.addEventListener('click', () => {
-    if (signConfig.viewMode === '2d') setViewMode('2d');
-    else setCameraIsometric();
-  });
-
-  // 8. Generar PDF Técnico
-  dom.btnGeneratePDF.addEventListener('click', generateTechnicalPDF);
-
-  // 9. Cotización WhatsApp
-  dom.btnWhatsapp.addEventListener('click', sendWhatsAppQuote);
-}
-
-// ============================================================================
-// ARRANQUE
-// ============================================================================
-
-window.addEventListener('DOMContentLoaded', () => {
-  init3D();
-  setupEventListeners();
-  updateDimensions();
-});
+  // ==========================================================================
+  // 8. INICIALIZACIÓN
+  // ==========================================================================
+  initThree();
+  syncInputsFromState();
+  bindEvents();
+  rebuildBox3D();
+})();
