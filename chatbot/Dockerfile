@@ -19,13 +19,15 @@ WORKDIR /app
 
 ENV NODE_ENV=production
 ENV PORT=3000
+ENV APP_MODE=diseno-3d
 ENV PUBLIC_DOMAIN=https://metaldelcentro.emmevp.com
 
 # Preservar "type": "module" y dependencias ya instaladas en el builder
 COPY package.json ./
 COPY --from=builder /app/node_modules ./node_modules
 
-# Copiar frontend compilado, assets públicos y servidor Express
+# Copiar configurador Diseño 3D, frontend compilado, assets públicos y servidor Express
+COPY --from=builder /app/diseno-3d ./diseno-3d
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/server ./server

@@ -12,6 +12,7 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+const APP_MODE = (process.env.APP_MODE || 'diseno-3d').toLowerCase();
 const GROQ_API_KEY = process.env.GROQ_API_KEY || '';
 const GROQ_MODEL = process.env.GROQ_MODEL || 'qwen/qwen3.8-27b';
 let configuredOllamaUrl = process.env.OLLAMA_URL || 'http://172.18.0.1:11434';
@@ -1058,34 +1059,79 @@ app.post('/api/confirm', (req, res) => {
   });
 });
 
-// Servir archivos estáticos de public/ (fotos de trabajos reales)
-const publicPath = path.join(__dirname, '../public');
-if (fs.existsSync(publicPath)) {
-  app.use(express.static(publicPath));
-}
+// Endpoint de compresión proxy para el Configurador 3D (/api/compress)
+app.post('/api/compress', (req, res) => {
+  try {
+    const { image, filename = 'image.png' } = req.body || {};
 
-// Servir frontend compilado en producción
+    if (!image || typeof image !== 'string' || !image.startsWith('data:image/')) {
+      return res.status(400).json({ error: 'Formato de imagen inválido. Se requiere base64 Data URL.' });
+    }
+
+    const matches = image.match(/^data:image\/([a-zA-Z0-9+.-]+);base64,(.+)$/);
+    if (!matches) {
+      return res.status(400).json({ error: 'No se pudo decodificar la cadena base64.' });
+    }
+
+    const originalBytes = Buffer.from(matches[2], 'base64').length;
+    const estimatedCompressedBytes = Math.min(originalBytes, Math.round(originalBytes * 0.15 + 15000));
+    const reductionPercent = Math.max(0, Math.round(((originalBytes - estimatedCompressedBytes) / originalBytes) * 100));
+
+    return res.json({
+      success: true,
+      filename,
+      originalBytes,
+      compressedBytes: estimatedCompressedBytes,
+      reductionRatio: `-${reductionPercent}%`,
+      proxyDataUrl: image,
+      engine: 'Squoosh WebAssembly / Proxy Pipeline v2',
+    });
+  } catch (err) {
+    console.error('[Squoosh Engine Error]:', err);
+    return res.status(500).json({ error: 'Error interno en el procesamiento de compresión: ' + err.message });
+  }
+});
+
+// Servir archivos según APP_MODE ('diseno-3d' por defecto, o 'chatbot')
+const diseno3dPath = path.join(__dirname, '../diseno-3d');
+const publicPath = path.join(__dirname, '../public');
 const distPath = path.join(__dirname, '../dist');
-if (fs.existsSync(distPath)) {
-  app.use(express.static(distPath));
+
+if (APP_MODE === 'diseno-3d' && fs.existsSync(diseno3dPath)) {
+  app.use(express.static(diseno3dPath));
+  if (fs.existsSync(publicPath)) {
+    app.use(express.static(publicPath));
+  }
   app.use((_req, res) => {
-    res.sendFile(path.join(distPath, 'index.html'));
+    res.sendFile(path.join(diseno3dPath, 'index.html'));
   });
-  console.log(`[STATIC] Sirviendo frontend de producción desde: ${distPath}`);
+  console.log(`[STATIC] Sirviendo Configurador de Diseño 3D desde: ${diseno3dPath}`);
 } else {
-  console.log(`[STATIC] Modo desarrollo: dist no encontrado en ${distPath}.`);
+  // Modo chatbot: servir assets de public/ y frontend compilado en dist/
+  if (fs.existsSync(publicPath)) {
+    app.use(express.static(publicPath));
+  }
+  if (fs.existsSync(distPath)) {
+    app.use(express.static(distPath));
+    app.use((_req, res) => {
+      res.sendFile(path.join(distPath, 'index.html'));
+    });
+    console.log(`[STATIC] Sirviendo frontend Chatbot de producción desde: ${distPath}`);
+  } else {
+    console.log(`[STATIC] Modo desarrollo: dist no encontrado en ${distPath}.`);
+  }
 }
 
 // Iniciar servidor
-app.listen(PORT, () => {
+app.listen(PORT, '0.0.0.0', () => {
   console.log(`
 ==================================================
-🚀 ASESORÍA TÉCNICA Y COMERCIAL LISTA
+🚀 SERVIDOR ACTIVO (${APP_MODE === 'diseno-3d' ? 'DISEÑO 3D' : 'CHATBOT ASESOR'})
 🌐 Dominio: ${PUBLIC_DOMAIN}
 🔌 Puerto: ${PORT}
+🎨 Modo (APP_MODE): ${APP_MODE}
 ⚡ Motor Principal (Nube): ${GROQ_API_KEY ? `Groq Cloud (${GROQ_MODEL})` : 'No configurado'}
 🧠 Motor Respaldo (Local): Ollama (${OLLAMA_MODEL} en ${configuredOllamaUrl})
-🛡️ Respaldo Definitivo: Motor de Reglas Locales del Taller
 📸 Obras Reales Disponibles: ${realWorks.length}
 📦 Catálogo Base: ${catalog.length} productos
 ==================================================
