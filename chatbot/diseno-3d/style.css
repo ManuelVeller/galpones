@@ -1,18 +1,19 @@
 /* ============================================================================
- * GENERADOR DE CAJAS 3D — ESTÉTICA MAKERCASE (AZUL + PANEL SLATE + NAVY)
+ * GENERADOR DE CAJAS 3D — PANEL LATERAL BLANCO + TEXTO NEGRO + SELECCIÓN NEGRA
  * ============================================================================ */
 
 :root {
   --bg-viewport: #89B4F8;
-  --bg-sidebar: #7996C8;
-  --bg-track: #4A5E7C;
-  --bg-active: #0E1728;
-  --bg-active-hover: #192640;
-  --bg-input: #5D749A;
-  --bg-input-focus: #4E6387;
-  --text-light: #F4F7FC;
-  --text-muted: #DCE6F7;
-  --scrollbar-thumb: #425169;
+  --bg-sidebar: #FFFFFF;
+  --bg-track: #EEF1F5;
+  --border-track: #D5DCE6;
+  --bg-active: #000000;
+  --bg-active-hover: #1E1E1E;
+  --text-dark: #000000;
+  --text-white: #FFFFFF;
+  --scrollbar-thumb: #222222;
+  --wa-green: #16A34A;
+  --wa-green-hover: #15803D;
   --radius-outer: 8px;
   --radius-inner: 6px;
 }
@@ -29,7 +30,7 @@ html, body {
   overflow: hidden;
   font-family: 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   background-color: var(--bg-viewport);
-  color: var(--text-light);
+  color: var(--text-dark);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -43,14 +44,17 @@ html, body {
 }
 
 /* ============================================================================
- * PANEL LATERAL IZQUIERDO
+ * PANEL LATERAL IZQUIERDO (BLANCO CON LETRAS NEGRAS)
  * ============================================================================ */
 .sidebar {
-  width: 340px;
-  min-width: 310px;
-  max-width: 380px;
+  width: 350px;
+  min-width: 315px;
+  max-width: 390px;
   height: 100%;
   background-color: var(--bg-sidebar);
+  color: var(--text-dark);
+  border-right: 1px solid #DCE3EE;
+  box-shadow: 2px 0 18px rgba(0, 0, 0, 0.08);
   display: flex;
   flex-direction: column;
   position: relative;
@@ -65,15 +69,14 @@ html, body {
   padding: 14px 18px 24px 12px;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 18px;
 
-  /* Scrollbar personalizada igual a la referencia */
   scrollbar-width: thin;
   scrollbar-color: var(--scrollbar-thumb) transparent;
 }
 
 .sidebar-scroll::-webkit-scrollbar {
-  width: 10px;
+  width: 9px;
 }
 
 .sidebar-scroll::-webkit-scrollbar-track {
@@ -87,14 +90,14 @@ html, body {
 }
 
 .sidebar-scroll::-webkit-scrollbar-thumb:hover {
-  background-color: #324056;
+  background-color: #000000;
 }
 
 /* Grupos de control */
 .control-group {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 9px;
 }
 
 .label-row {
@@ -105,31 +108,31 @@ html, body {
 }
 
 .control-label {
-  font-size: 17px;
+  font-size: 16.5px;
   font-weight: 700;
   line-height: 1.3;
-  color: #EEF3FC;
+  color: var(--text-dark);
   letter-spacing: -0.01em;
 }
 
 .control-label-sm {
   font-size: 13.5px;
   font-weight: 700;
+  color: var(--text-dark);
 }
 
 .unit-badge {
   font-size: 12px;
   font-weight: 700;
-  color: #DCE6F7;
+  color: var(--text-dark);
   text-transform: uppercase;
-  opacity: 0.9;
 }
 
 .value-readout {
   font-family: 'JetBrains Mono', monospace;
   font-size: 12.5px;
   font-weight: 600;
-  color: #FFFFFF;
+  color: var(--text-dark);
 }
 
 /* Inputs numéricos y sliders */
@@ -140,27 +143,27 @@ html, body {
 }
 
 .num-input {
-  width: 82px;
+  width: 86px;
   height: 40px;
-  background-color: var(--bg-track);
-  border: 2px solid transparent;
+  background-color: #FFFFFF;
+  border: 1.5px solid var(--border-track);
   border-radius: var(--radius-outer);
-  color: #FFFFFF;
+  color: var(--text-dark);
   font-family: 'JetBrains Mono', monospace;
   font-size: 14px;
   font-weight: 600;
   padding: 0 10px;
   outline: none;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .num-input:focus {
   border-color: var(--bg-active);
-  background-color: #3F516C;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.1);
 }
 
 .num-input-sm {
-  width: 78px;
+  width: 80px;
   height: 38px;
 }
 
@@ -180,10 +183,10 @@ html, body {
 .select-input {
   flex: 1;
   height: 38px;
-  background-color: var(--bg-track);
-  border: 2px solid transparent;
+  background-color: #FFFFFF;
+  border: 1.5px solid var(--border-track);
   border-radius: var(--radius-outer);
-  color: #FFFFFF;
+  color: var(--text-dark);
   font-family: 'Montserrat', sans-serif;
   font-size: 13px;
   font-weight: 600;
@@ -197,22 +200,22 @@ html, body {
 }
 
 .select-input option {
-  background-color: #1A2538;
-  color: #FFFFFF;
+  background-color: #FFFFFF;
+  color: #000000;
 }
 
 .select-sm {
   height: 38px;
 }
 
-/* Range Slider estilizado */
+/* Range Slider negro sobre pista gris clara */
 .range-slider {
   -webkit-appearance: none;
   appearance: none;
   flex: 1;
   width: 100%;
-  height: 8px;
-  background: var(--bg-track);
+  height: 7px;
+  background: #D5DCE6;
   border-radius: 999px;
   outline: none;
   cursor: pointer;
@@ -224,8 +227,9 @@ html, body {
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: var(--bg-active);
+  background: #000000;
   border: 2px solid #FFFFFF;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
   cursor: pointer;
   transition: transform 0.12s ease;
 }
@@ -238,18 +242,20 @@ html, body {
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: var(--bg-active);
+  background: #000000;
   border: 2px solid #FFFFFF;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
   cursor: pointer;
 }
 
 /* ============================================================================
- * CONTROLES SEGMENTADOS (EXTERIOR/INTERIOR, ABIERTO/CERRADO, PLANO/DEDO/RANURA)
+ * CONTROLES SEGMENTADOS (INACTIVO: LETRAS NEGRAS | SELECCIONADO: NEGRO/BLANCO)
  * ============================================================================ */
 .segmented-control {
   display: inline-flex;
   align-items: stretch;
   background-color: var(--bg-track);
+  border: 1px solid var(--border-track);
   border-radius: var(--radius-outer);
   padding: 4px;
   gap: 4px;
@@ -267,13 +273,13 @@ html, body {
 .seg-btn {
   border: none;
   background: transparent;
-  color: #FFFFFF;
+  color: var(--text-dark);
   font-family: 'Montserrat', sans-serif;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  padding: 12px 18px;
+  padding: 11px 18px;
   border-radius: var(--radius-inner);
   cursor: pointer;
   transition: background-color 0.15s ease, color 0.15s ease, transform 0.08s ease;
@@ -284,13 +290,13 @@ html, body {
 .segmented-full .seg-btn {
   flex: 1;
   text-align: center;
-  padding: 13px 10px;
+  padding: 12px 10px;
 }
 
 .segmented-three .seg-btn {
   flex: 0 1 auto;
-  padding: 12px 13px;
-  font-size: 13px;
+  padding: 11px 12px;
+  font-size: 12.5px;
 }
 
 .segmented-three .seg-btn:last-child {
@@ -303,18 +309,19 @@ html, body {
 }
 
 .seg-btn:hover:not(.active) {
-  background-color: rgba(14, 23, 40, 0.25);
+  background-color: #DCE2EB;
 }
 
 .seg-btn.active {
-  background-color: var(--bg-active);
+  background-color: #000000;
   color: #FFFFFF;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
 }
 
 /* Paneles condicionales (Dedo / Ranura en T) */
 .conditional-panel {
-  background-color: rgba(14, 23, 40, 0.14);
+  background-color: #F6F8FB;
+  border: 1px solid var(--border-track);
   border-radius: var(--radius-outer);
   padding: 12px 14px;
   display: flex;
@@ -337,7 +344,7 @@ html, body {
 .mini-field label {
   font-size: 11.5px;
   font-weight: 700;
-  color: #E7EFFC;
+  color: var(--text-dark);
 }
 
 .hidden {
@@ -345,36 +352,74 @@ html, body {
 }
 
 /* ============================================================================
- * BOTÓN PRINCIPAL DESCARGAR
+ * BOTONES DE ACCIÓN (DESCARGAR Y ENVIAR POR WHATSAPP Y COTIZAR)
  * ============================================================================ */
-.download-group {
+.actions-group {
   margin-top: 6px;
+  gap: 10px;
 }
 
 .btn-download {
   width: 100%;
-  height: 54px;
+  height: 50px;
   border: none;
   border-radius: var(--radius-outer);
-  background-color: var(--bg-active);
+  background-color: #000000;
   color: #FFFFFF;
   font-family: 'Montserrat', sans-serif;
-  font-size: 15.5px;
+  font-size: 14.5px;
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   cursor: pointer;
   transition: background-color 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease;
-  box-shadow: 0 4px 12px rgba(14, 23, 40, 0.28);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.18);
 }
 
 .btn-download:hover {
   background-color: var(--bg-active-hover);
-  box-shadow: 0 6px 16px rgba(14, 23, 40, 0.34);
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.25);
 }
 
 .btn-download:active {
   transform: translateY(1px);
+}
+
+.btn-whatsapp {
+  width: 100%;
+  min-height: 50px;
+  padding: 10px 14px;
+  border: none;
+  border-radius: var(--radius-outer);
+  background-color: var(--wa-green);
+  color: #FFFFFF;
+  font-family: 'Montserrat', sans-serif;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  transition: background-color 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease;
+  box-shadow: 0 3px 10px rgba(22, 163, 74, 0.28);
+}
+
+.btn-whatsapp:hover {
+  background-color: var(--wa-green-hover);
+  box-shadow: 0 5px 14px rgba(22, 163, 74, 0.36);
+}
+
+.btn-whatsapp:active {
+  transform: translateY(1px);
+}
+
+.wa-icon {
+  width: 19px;
+  height: 19px;
+  flex-shrink: 0;
 }
 
 /* ============================================================================
@@ -409,10 +454,9 @@ html, body {
 }
 
 .vp-btn {
-  border: none;
-  background-color: rgba(14, 23, 40, 0.55);
-  backdrop-filter: blur(4px);
-  color: #FFFFFF;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  background-color: rgba(255, 255, 255, 0.9);
+  color: #000000;
   font-family: 'Montserrat', sans-serif;
   font-size: 11.5px;
   font-weight: 700;
@@ -420,16 +464,17 @@ html, body {
   padding: 8px 13px;
   border-radius: 6px;
   cursor: pointer;
-  transition: background-color 0.15s ease;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .vp-btn:hover {
-  background-color: rgba(14, 23, 40, 0.85);
+  background-color: #FFFFFF;
 }
 
 .vp-btn.active {
-  background-color: var(--bg-active);
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.65);
+  background-color: #000000;
+  color: #FFFFFF;
+  border-color: #000000;
 }
 
 .viewport-hud {
@@ -442,8 +487,8 @@ html, body {
   font-family: 'JetBrains Mono', monospace;
   font-size: 12px;
   font-weight: 600;
-  color: rgba(14, 23, 40, 0.72);
-  background-color: rgba(255, 255, 255, 0.35);
+  color: #000000;
+  background-color: rgba(255, 255, 255, 0.78);
   padding: 6px 12px;
   border-radius: 6px;
   pointer-events: none;
@@ -451,16 +496,16 @@ html, body {
 }
 
 .hud-dot {
-  opacity: 0.5;
+  opacity: 0.45;
 }
 
 /* ============================================================================
- * MODAL DE PLANOS Y DESCARGA (SVG / DXF / PDF)
+ * MODAL DE PLANOS Y DESCARGA (SVG / DXF / PDF / WHATSAPP)
  * ============================================================================ */
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background-color: rgba(10, 18, 34, 0.68);
+  background-color: rgba(0, 0, 0, 0.58);
   backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
@@ -471,15 +516,16 @@ html, body {
 
 .modal-card {
   width: 100%;
-  max-width: 920px;
+  max-width: 940px;
   max-height: 92dvh;
-  background-color: #162238;
+  background-color: #FFFFFF;
+  color: #000000;
   border-radius: 12px;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid #DCE3EE;
 }
 
 .modal-header {
@@ -487,38 +533,40 @@ html, body {
   align-items: center;
   justify-content: space-between;
   padding: 18px 24px;
-  background-color: #0E1728;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background-color: #FFFFFF;
+  border-bottom: 1px solid #E5E7EB;
 }
 
 .modal-header h2 {
   font-size: 18px;
   font-weight: 800;
-  color: #FFFFFF;
+  color: #000000;
 }
 
 .modal-subtitle {
   font-family: 'JetBrains Mono', monospace;
   font-size: 12px;
-  color: #9EB6DD;
+  color: #333333;
   margin-top: 3px;
 }
 
 .modal-close {
   width: 36px;
   height: 36px;
-  border: none;
+  border: 1px solid #D5DCE6;
   border-radius: 8px;
-  background-color: rgba(255, 255, 255, 0.08);
-  color: #FFFFFF;
+  background-color: #F6F8FB;
+  color: #000000;
   font-size: 24px;
   line-height: 1;
   cursor: pointer;
-  transition: background-color 0.15s ease;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .modal-close:hover {
-  background-color: rgba(255, 255, 255, 0.18);
+  background-color: #000000;
+  color: #FFFFFF;
+  border-color: #000000;
 }
 
 .modal-body {
@@ -532,9 +580,10 @@ html, body {
 
 .plan-preview-wrap {
   width: 100%;
-  min-height: 320px;
-  max-height: 460px;
+  min-height: 300px;
+  max-height: 440px;
   background-color: #FFFFFF;
+  border: 1px solid #D5DCE6;
   border-radius: 8px;
   padding: 16px;
   display: flex;
@@ -546,7 +595,7 @@ html, body {
 .plan-preview-wrap svg {
   width: 100%;
   height: auto;
-  max-height: 420px;
+  max-height: 400px;
   display: block;
 }
 
@@ -555,7 +604,8 @@ html, body {
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 18px;
-  background-color: rgba(255, 255, 255, 0.05);
+  background-color: #F6F8FB;
+  border: 1px solid #E5E7EB;
   padding: 14px 16px;
   border-radius: 8px;
 }
@@ -570,46 +620,59 @@ html, body {
 .export-opt label {
   font-size: 12px;
   font-weight: 700;
-  color: #C7D8F3;
+  color: #000000;
 }
 
 .modal-footer {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 10px;
   justify-content: flex-end;
   padding: 16px 24px;
-  background-color: #0E1728;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  background-color: #F8FAFC;
+  border-top: 1px solid #E5E7EB;
 }
 
 .btn-export {
-  height: 44px;
-  padding: 0 22px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  height: 42px;
+  padding: 0 18px;
+  border: 1.5px solid #000000;
   border-radius: 8px;
-  background-color: #243554;
-  color: #FFFFFF;
+  background-color: #FFFFFF;
+  color: #000000;
   font-family: 'Montserrat', sans-serif;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 800;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
   cursor: pointer;
-  transition: background-color 0.15s ease, transform 0.08s ease;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .btn-export:hover {
-  background-color: #324870;
+  background-color: #000000;
+  color: #FFFFFF;
 }
 
 .btn-export-primary {
-  background-color: #EAB32B;
-  color: #0E1728;
-  border-color: transparent;
+  background-color: #000000;
+  color: #FFFFFF;
 }
 
 .btn-export-primary:hover {
-  background-color: #F6C545;
+  background-color: #222222;
+}
+
+.btn-export-wa {
+  margin-right: auto;
+  background-color: var(--wa-green);
+  color: #FFFFFF;
+  border-color: var(--wa-green);
+}
+
+.btn-export-wa:hover {
+  background-color: var(--wa-green-hover);
+  border-color: var(--wa-green-hover);
+  color: #FFFFFF;
 }
 
 /* ============================================================================
@@ -624,12 +687,14 @@ html, body {
     width: 100%;
     max-width: 100%;
     min-width: 0;
-    height: 52%;
+    height: 55%;
     padding: 6px 4px 8px 8px;
+    border-right: none;
+    border-top: 1px solid #DCE3EE;
   }
 
   .viewport {
-    height: 48%;
+    height: 45%;
   }
 
   .viewport-hud {
@@ -642,5 +707,10 @@ html, body {
   .viewport-controls {
     bottom: 12px;
     right: 12px;
+  }
+
+  .btn-export-wa {
+    margin-right: 0;
+    width: 100%;
   }
 }

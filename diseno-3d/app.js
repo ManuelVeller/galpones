@@ -1,39 +1,47 @@
 /**
  * ============================================================================
- * GENERADOR PARAMÉTRICO DE CAJAS 3D (RÉPLICA MAKERCASE EN ESPAÑOL)
+ * GENERADOR PARAMÉTRICO DE CAJAS 3D — CM / M + COTIZACIÓN WHATSAPP
  * ============================================================================
  * Motor geométrico exacto para cajas de 6 (cerrada) o 5 (abierta) paneles:
+ *  - Unidades en centímetros (cm) y metros (m)
  *  - Dimensiones Interiores o Exteriores
  *  - Uniones: PLANO, DEDO (finger joints) y RANURA EN T (T-slot con perno/tuerca)
  *  - Render 3D en Three.js con aristas técnicas negras y vista explotada
- *  - Exportación 1:1 en SVG, DXF (AutoCAD R12) y PDF técnico
+ *  - Exportación en SVG, DXF (AutoCAD R12) y PDF técnico
+ *  - Envío completo de toda la configuración elegida por WhatsApp para cotizar
  */
 
 (function () {
   'use strict';
 
-  const MM_PER_INCH = 25.4;
+  const CM_PER_METER = 100;
+  const STORAGE_KEY = 'caja3d_config_v1';
+  // Número de WhatsApp destino (código de país + número sin espacios ni +)
+  const WHATSAPP_PHONE = '5491130004455';
+
+  // Presets de espesor en cm
+  const THICKNESS_PRESETS_CM = [0.5, 1, 2, 3, 5, 10];
 
   // ==========================================================================
-  // 1. ESTADO CENTRAL (todos los valores geométricos internos se guardan en mm)
+  // 1. ESTADO CENTRAL (todos los valores geométricos internos se guardan en cm)
   // ==========================================================================
   const state = {
-    units: 'mm',          // 'mm' | 'in'
-    widthMm: 200,         // valor ingresado (interior o exterior según dimMode)
-    heightMm: 100,
-    depthMm: 200,
-    thicknessMm: 5,
+    units: 'cm',          // 'cm' | 'm'
+    widthCm: 200,         // valor ingresado (interior o exterior según dimMode)
+    heightCm: 100,
+    depthCm: 200,
+    thicknessCm: 5,
     dimMode: 'inside',    // 'outside' | 'inside'
     boxState: 'closed',   // 'open' | 'closed'
     jointType: 'flat',    // 'flat' | 'finger' | 'tslot'
-    tabSizeMm: 18,
-    boltDiaMm: 3,
-    boltLenMm: 14,
-    nutWidthMm: 5.5,
-    nutThickMm: 2.5,
+    tabSizeCm: 18,
+    boltDiaCm: 3,
+    boltLenCm: 14,
+    nutWidthCm: 5.5,
+    nutThickCm: 2.5,
     exploded: false,
     // Opciones de exportación
-    kerfMm: 0,
+    kerfCm: 0,
     lineColor: '#000000',
     showLabels: true,
   };
@@ -59,6 +67,7 @@
     inputNutWidth: document.getElementById('inputNutWidth'),
     inputNutThick: document.getElementById('inputNutThick'),
     btnOpenDownload: document.getElementById('btnOpenDownload'),
+    btnSendWhatsApp: document.getElementById('btnSendWhatsApp'),
     canvasMount: document.getElementById('canvasMount'),
     btnExplode: document.getElementById('btnExplode'),
     btnResetCam: document.getElementById('btnResetCam'),
@@ -71,70 +80,138 @@
     planPreviewWrap: document.getElementById('planPreviewWrap'),
     inputKerf: document.getElementById('inputKerf'),
     selectLineColor: document.getElementById('selectLineColor'),
+    btnModalWhatsApp: document.getElementById('btnModalWhatsApp'),
     btnDownloadSVG: document.getElementById('btnDownloadSVG'),
     btnDownloadDXF: document.getElementById('btnDownloadDXF'),
     btnDownloadPDF: document.getElementById('btnDownloadPDF'),
   };
 
   // ==========================================================================
-  // 3. UTILIDADES DE UNIDADES Y DIMENSIONES
+  // 3. PERSISTENCIA LOCAL + UTILIDADES DE UNIDADES Y DIMENSIONES (CM / M)
   // ==========================================================================
-  function toDisplay(mm) {
-    return state.units === 'in' ? mm / MM_PER_INCH : mm;
+  function saveConfig() {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          units: state.units,
+          widthCm: state.widthCm,
+          heightCm: state.heightCm,
+          depthCm: state.depthCm,
+          thicknessCm: state.thicknessCm,
+          dimMode: state.dimMode,
+          boxState: state.boxState,
+          jointType: state.jointType,
+          tabSizeCm: state.tabSizeCm,
+          boltDiaCm: state.boltDiaCm,
+          boltLenCm: state.boltLenCm,
+          nutWidthCm: state.nutWidthCm,
+          nutThickCm: state.nutThickCm,
+          kerfCm: state.kerfCm,
+        }));
+      }
+    } catch (_err) {
+      // Ignorar si localStorage no está disponible
+    }
+  }
+
+  function loadSavedConfig() {
+    try {
+      if (typeof localStorage === 'undefined') return;
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      if (saved && typeof saved === 'object') {
+        if (saved.units === 'cm' || saved.units === 'm') state.units = saved.units;
+        if (typeof saved.widthCm === 'number' && saved.widthCm > 0) state.widthCm = saved.widthCm;
+        if (typeof saved.heightCm === 'number' && saved.heightCm > 0) state.heightCm = saved.heightCm;
+        if (typeof saved.depthCm === 'number' && saved.depthCm > 0) state.depthCm = saved.depthCm;
+        if (typeof saved.thicknessCm === 'number' && saved.thicknessCm > 0) state.thicknessCm = saved.thicknessCm;
+        if (saved.dimMode === 'inside' || saved.dimMode === 'outside') state.dimMode = saved.dimMode;
+        if (saved.boxState === 'open' || saved.boxState === 'closed') state.boxState = saved.boxState;
+        if (['flat', 'finger', 'tslot'].includes(saved.jointType)) state.jointType = saved.jointType;
+        if (typeof saved.tabSizeCm === 'number' && saved.tabSizeCm > 0) state.tabSizeCm = saved.tabSizeCm;
+        if (typeof saved.boltDiaCm === 'number' && saved.boltDiaCm > 0) state.boltDiaCm = saved.boltDiaCm;
+        if (typeof saved.boltLenCm === 'number' && saved.boltLenCm > 0) state.boltLenCm = saved.boltLenCm;
+        if (typeof saved.nutWidthCm === 'number' && saved.nutWidthCm > 0) state.nutWidthCm = saved.nutWidthCm;
+        if (typeof saved.nutThickCm === 'number' && saved.nutThickCm > 0) state.nutThickCm = saved.nutThickCm;
+        if (typeof saved.kerfCm === 'number' && saved.kerfCm >= 0) state.kerfCm = saved.kerfCm;
+      }
+    } catch (_err) {
+      // Ignorar errores de parseo
+    }
+  }
+
+  function toDisplay(cm) {
+    return state.units === 'm' ? cm / CM_PER_METER : cm;
   }
 
   function fromDisplay(val) {
-    return state.units === 'in' ? val * MM_PER_INCH : val;
+    return state.units === 'm' ? val * CM_PER_METER : val;
   }
 
-  function fmt(mm, decimals) {
-    const d = decimals !== undefined ? decimals : (state.units === 'in' ? 2 : 1);
-    const v = toDisplay(mm);
+  function fmt(cm, decimals) {
+    const d = decimals !== undefined ? decimals : (state.units === 'm' ? 2 : 1);
+    const v = toDisplay(cm);
     return Number(v.toFixed(d)).toString();
   }
 
+  function fmtCm(cm, decimals = 1) {
+    return Number(cm.toFixed(decimals)).toString();
+  }
+
+  function fmtM(cm, decimals = 2) {
+    return Number((cm / CM_PER_METER).toFixed(decimals)).toString();
+  }
+
   function getComputedDims() {
-    const t = Math.max(1, state.thicknessMm);
+    const t = Math.max(0.2, state.thicknessCm);
     const closed = state.boxState === 'closed';
     let outerW, outerH, outerD, innerW, innerH, innerD;
 
     if (state.dimMode === 'inside') {
-      innerW = Math.max(t * 3, state.widthMm);
-      innerH = Math.max(t * 3, state.heightMm);
-      innerD = Math.max(t * 3, state.depthMm);
+      innerW = Math.max(t * 3, state.widthCm);
+      innerH = Math.max(t * 3, state.heightCm);
+      innerD = Math.max(t * 3, state.depthCm);
       outerW = innerW + 2 * t;
       outerD = innerD + 2 * t;
       outerH = closed ? innerH + 2 * t : innerH + t;
     } else {
-      outerW = Math.max(t * 5, state.widthMm);
-      outerH = Math.max(t * 5, state.heightMm);
-      outerD = Math.max(t * 5, state.depthMm);
+      outerW = Math.max(t * 5, state.widthCm);
+      outerH = Math.max(t * 5, state.heightCm);
+      outerD = Math.max(t * 5, state.depthCm);
       innerW = Math.max(1, outerW - 2 * t);
       innerD = Math.max(1, outerD - 2 * t);
       innerH = Math.max(1, closed ? outerH - 2 * t : outerH - t);
     }
 
-    return { outerW, outerH, outerD, innerW, innerH, innerD, t, closed };
+    // Superficie total aproximada de material (en m²) y volumen interior (en m³)
+    const panelsCount = closed ? 6 : 5;
+    const areaCm2 =
+      2 * (outerW * outerH) +
+      2 * (outerD * outerH) +
+      (closed ? 2 : 1) * (outerW * outerD);
+    const areaM2 = areaCm2 / 10000;
+    const volumeM3 = (innerW * innerH * innerD) / 1000000;
+
+    return {
+      outerW, outerH, outerD,
+      innerW, innerH, innerD,
+      t, closed, panelsCount, areaM2, volumeM3,
+    };
   }
 
   // ==========================================================================
   // 4. GENERADOR GEOMÉTRICO DE BORDES Y PANELES (PLANO / DEDO / RANURA EN T)
   // ==========================================================================
 
-  /**
-   * Calcula cantidad impar de segmentos interiores para un borde de longitud L.
-   */
   function getOddSegmentCount(length, t, desiredTab) {
     const inner = Math.max(t, length - 2 * t);
-    let n = Math.round(inner / Math.max(4, desiredTab));
+    let n = Math.round(inner / Math.max(2, desiredTab));
     if (n < 1) n = 1;
     if (n % 2 === 0) n = n > 1 ? n - 1 : 3;
     return Math.max(1, n);
   }
 
-  /**
-   * Índices donde colocar ranuras en T (siempre sobre segmentos impares o pares según el par)
-   */
   function pickTSlotIndices(n, wantEven) {
     const candidates = [];
     for (let i = 0; i < n; i++) {
@@ -142,16 +219,12 @@
     }
     if (candidates.length === 0) return [];
     if (candidates.length <= 2) return candidates;
-    // Simétrico: primer y último candidato (y centro si el borde es muy largo)
     if (candidates.length >= 5) {
       return [candidates[0], candidates[Math.floor(candidates.length / 2)], candidates[candidates.length - 1]];
     }
     return [candidates[0], candidates[candidates.length - 1]];
   }
 
-  /**
-   * Agrega un punto evitando duplicados consecutivos.
-   */
   function pushPt(pts, x, y) {
     const rx = Math.round(x * 1000) / 1000;
     const ry = Math.round(y * 1000) / 1000;
@@ -162,18 +235,6 @@
     pts.push([rx, ry]);
   }
 
-  /**
-   * Traza un borde desde (x0, y0) hasta (x1, y1) en sentido antihorario del panel.
-   * El vector normal hacia AFUERA del panel es (nx, ny).
-   * El vector tangente unitario es (tx, ty).
-   *
-   * Parámetros:
-   *  - startInset / endInset: si el inicio o fin del borde está retraído t (esquina IN)
-   *  - cornerOut: si la zona de esquina [0, t] y [L-t, L] queda en nivel 0 (OUT) o -t (IN)
-   *  - evenOut: si los segmentos pares (0, 2, 4...) sobresalen (OUT) o se retraen (IN)
-   *  - flat: borde recto sin dientes (ej. borde superior cuando la caja está ABIERTA)
-   *  - tslotMode: 'none' | 'slot' | 'hole'
-   */
   function traceEdge(pts, holes, cfg) {
     const {
       x0, y0, x1, y1,
@@ -192,11 +253,9 @@
     const L = Math.hypot(dx, dy);
     const tx = dx / L;
     const ty = dy / L;
-    // Normal hacia afuera para contorno CCW (derecha de la tangente): (ty, -tx)
     const nx = ty;
     const ny = -tx;
 
-    // Función auxiliar: posición a lo largo del borde s en [0, L] y desplazamiento normal off (0 = borde exterior, -t = retraído)
     const pt = (s, off) => [x0 + tx * s + nx * off, y0 + ty * s + ny * off];
 
     const sStart = startInset;
@@ -214,8 +273,6 @@
     const segLen = innerLen / n;
     const cornerOff = cornerOut ? 0 : -t;
 
-    // Determinar segmentos para Ranura en T (en los tramos donde ESTE panel está retraído si tslotMode='slot',
-    // o sobresaliendo si tslotMode='hole')
     const isTSlot = state.jointType === 'tslot';
     const slotIndices = isTSlot && tslotMode === 'slot'
       ? new Set(pickTSlotIndices(n, !evenOut))
@@ -224,16 +281,14 @@
       ? new Set(pickTSlotIndices(n, evenOut))
       : new Set();
 
-    // Parámetros seguros para la ranura en T
-    const boltDia = Math.max(1.5, Math.min(state.boltDiaMm, segLen * 0.45));
-    const nutW = Math.max(boltDia + 1, Math.min(state.nutWidthMm, segLen * 0.85));
-    const nutH = Math.max(1.2, Math.min(state.nutThickMm, panelMinDim * 0.12));
-    const stemDepth = Math.max(nutH + 2.5, Math.min(state.boltLenMm - t, panelMinDim * 0.34));
+    const boltDia = Math.max(0.5, Math.min(state.boltDiaCm, segLen * 0.45));
+    const nutW = Math.max(boltDia + 0.5, Math.min(state.nutWidthCm, segLen * 0.85));
+    const nutH = Math.max(0.5, Math.min(state.nutThickCm, panelMinDim * 0.12));
+    const stemDepth = Math.max(nutH + 1.5, Math.min(state.boltLenCm - t, panelMinDim * 0.34));
     const nutCenter = stemDepth * 0.52;
-    const nutStart = Math.max(1.2, nutCenter - nutH / 2);
-    const nutEnd = Math.min(stemDepth - 1.0, nutCenter + nutH / 2);
+    const nutStart = Math.max(0.6, nutCenter - nutH / 2);
+    const nutEnd = Math.min(stemDepth - 0.6, nutCenter + nutH / 2);
 
-    // Inicio de esquina
     pushPt(pts, ...pt(sStart, cornerOff));
     pushPt(pts, ...pt(t, cornerOff));
 
@@ -243,26 +298,23 @@
       const isOut = (i % 2 === 0) ? evenOut : !evenOut;
       const off = isOut ? 0 : -t;
 
-      // Compensación kerf: ensancha pestañas salientes y angosta ranuras
       const k = Math.min(kerfHalf, segLen * 0.2);
       const adjA = i === 0 ? segA : (isOut ? segA - k : segA + k);
       const adjB = i === n - 1 ? segB : (isOut ? segB + k : segB - k);
 
-      // Agujero circular de perno en el panel que sobresale (para unir con la ranura en T del panel vecino)
       if (holeIndices.has(i)) {
         const midS = (segA + segB) / 2;
         const [hx, hy] = pt(midS, -t / 2);
-        holes.push({ cx: hx, cy: hy, r: Math.max(0.4, boltDia / 2 - k) });
+        holes.push({ cx: hx, cy: hy, r: Math.max(0.2, boltDia / 2 - k) });
       }
 
       pushPt(pts, ...pt(adjA, off));
 
-      // Corte de ranura en T hacia el interior del panel en segmentos retraídos elegidos
-      if (slotIndices.has(i) && !isOut && segLen > nutW + 1.5 && panelMinDim > stemDepth * 2.4) {
+      if (slotIndices.has(i) && !isOut && segLen > nutW + 1.0 && panelMinDim > stemDepth * 2.4) {
         const mid = (segA + segB) / 2;
-        const halfBolt = Math.max(0.4, boltDia / 2 - k);
-        const halfNut = Math.max(0.8, nutW / 2 - k);
-        const baseOff = off; // -t
+        const halfBolt = Math.max(0.2, boltDia / 2 - k);
+        const halfNut = Math.max(0.4, nutW / 2 - k);
+        const baseOff = off;
 
         pushPt(pts, ...pt(mid - halfBolt, baseOff));
         pushPt(pts, ...pt(mid - halfBolt, baseOff - nutStart));
@@ -281,28 +333,20 @@
       pushPt(pts, ...pt(adjB, off));
     }
 
-    // Fin de esquina
     pushPt(pts, ...pt(L - t, cornerOff));
     pushPt(pts, ...pt(sEnd, cornerOff));
   }
 
-  /**
-   * Construye la geometría 2D + transformación 3D de todos los paneles de la caja.
-   */
   function buildPanels(applyKerf = false) {
     const { outerW: W, outerH: H, outerD: D, t, closed } = getComputedDims();
-    const tab = state.tabSizeMm;
-    const kerfHalf = applyKerf ? Math.max(0, state.kerfMm / 2) : 0;
+    const tab = state.tabSizeCm;
+    const kerfHalf = applyKerf ? Math.max(0, state.kerfCm / 2) : 0;
     const panels = [];
 
-    // ------------------------------------------------------------------------
-    // MODO PLANO (rectángulos exactos con juntas a tope idénticas a la captura)
-    // ------------------------------------------------------------------------
     if (state.jointType === 'flat') {
       const wallBottom = t;
       const wallTop = closed ? H - t : H;
 
-      // Frente y Atrás: ancho completo W, alto entre Base y Tapa
       const frontBackPts = [
         [0, wallBottom],
         [W, wallBottom],
@@ -310,7 +354,6 @@
         [0, wallTop],
       ];
 
-      // Izquierda y Derecha: profundidad D - 2t (entre Frente y Atrás), alto entre Base y Tapa
       const leftRightPts = [
         [t, wallBottom],
         [D - t, wallBottom],
@@ -318,7 +361,6 @@
         [t, wallTop],
       ];
 
-      // Base y Tapa: huella completa W x D
       const topBottomPts = [
         [0, 0],
         [W, 0],
@@ -361,32 +403,23 @@
       return panels;
     }
 
-    // ------------------------------------------------------------------------
-    // MODOS DEDO Y RANURA EN T (encastre exacto en las 12 aristas y 8 esquinas)
-    // ------------------------------------------------------------------------
-
-    // 1. FRENTE y ATRÁS (W x H) — dueños de las 8 esquinas exteriores
     const makeFrontBack = () => {
       const pts = [];
       const holes = [];
       const minDim = Math.min(W, H);
-      // Borde inferior (X: 0 -> W): esquinas OUT, pares IN (recibe Base)
       traceEdge(pts, holes, {
         x0: 0, y0: 0, x1: W, y1: 0, t, desiredTab: tab,
         cornerOut: true, evenOut: false, tslotMode: 'slot', panelMinDim: minDim, kerfHalf,
       });
-      // Borde derecho (Y: 0 -> H): esquinas OUT, pares IN (recibe Derecha)
       traceEdge(pts, holes, {
         x0: W, y0: 0, x1: W, y1: H, t, desiredTab: tab,
         cornerOut: true, evenOut: false, tslotMode: 'slot', panelMinDim: minDim, kerfHalf,
       });
-      // Borde superior (X: W -> 0): si cerrado, esquinas OUT, pares IN; si abierto, recto
       traceEdge(pts, holes, {
         x0: W, y0: H, x1: 0, y1: H, t, desiredTab: tab,
         cornerOut: true, evenOut: false, flat: !closed,
         tslotMode: closed ? 'slot' : 'none', panelMinDim: minDim, kerfHalf,
       });
-      // Borde izquierdo (Y: H -> 0): esquinas OUT, pares IN (recibe Izquierda)
       traceEdge(pts, holes, {
         x0: 0, y0: H, x1: 0, y1: 0, t, desiredTab: tab,
         cornerOut: true, evenOut: false, tslotMode: 'slot', panelMinDim: minDim, kerfHalf,
@@ -394,30 +427,25 @@
       return { pts, holes };
     };
 
-    // 2. BASE y TAPA (W x D) — esquinas IN, pares OUT en los 4 lados
     const makeTopBottom = () => {
       const pts = [];
       const holes = [];
       const minDim = Math.min(W, D);
-      // Borde trasero (v=0, u: 0 -> W)
       traceEdge(pts, holes, {
         x0: 0, y0: 0, x1: W, y1: 0, t, desiredTab: tab,
         cornerOut: false, evenOut: true, startInset: t, endInset: t,
         tslotMode: 'hole', panelMinDim: minDim, kerfHalf,
       });
-      // Borde derecho (u=W, v: 0 -> D)
       traceEdge(pts, holes, {
         x0: W, y0: 0, x1: W, y1: D, t, desiredTab: tab,
         cornerOut: false, evenOut: true, startInset: t, endInset: t,
         tslotMode: 'hole', panelMinDim: minDim, kerfHalf,
       });
-      // Borde frontal (v=D, u: W -> 0)
       traceEdge(pts, holes, {
         x0: W, y0: D, x1: 0, y1: D, t, desiredTab: tab,
         cornerOut: false, evenOut: true, startInset: t, endInset: t,
         tslotMode: 'hole', panelMinDim: minDim, kerfHalf,
       });
-      // Borde izquierdo (u=0, v: D -> 0)
       traceEdge(pts, holes, {
         x0: 0, y0: D, x1: 0, y1: 0, t, desiredTab: tab,
         cornerOut: false, evenOut: true, startInset: t, endInset: t,
@@ -426,31 +454,26 @@
       return { pts, holes };
     };
 
-    // 3. IZQUIERDA y DERECHA (D x H) — u en [t, D-t] en esquinas
     const makeLeftRight = () => {
       const pts = [];
       const holes = [];
       const minDim = Math.min(D, H);
-      // Borde inferior (v=0, u: 0 -> D): esquinas IN, pares IN (complemento de Base)
       traceEdge(pts, holes, {
         x0: 0, y0: 0, x1: D, y1: 0, t, desiredTab: tab,
         cornerOut: false, evenOut: false, startInset: t, endInset: t,
         tslotMode: 'slot', panelMinDim: minDim, kerfHalf,
       });
-      // Borde frontal (u=D, v: 0 -> H): esquinas IN, pares OUT (complemento de Frente)
       traceEdge(pts, holes, {
         x0: D, y0: 0, x1: D, y1: H, t, desiredTab: tab,
         cornerOut: false, evenOut: true, startInset: t, endInset: closed ? t : 0,
         tslotMode: 'hole', panelMinDim: minDim, kerfHalf,
       });
-      // Borde superior (v=H, u: D -> 0): si cerrado esquinas IN pares IN; si abierto recto en v=H
       traceEdge(pts, holes, {
         x0: D, y0: H, x1: 0, y1: H, t, desiredTab: tab,
         cornerOut: !closed, evenOut: false, flat: !closed,
         startInset: t, endInset: t,
         tslotMode: closed ? 'slot' : 'none', panelMinDim: minDim, kerfHalf,
       });
-      // Borde trasero (u=0, v: H -> 0): esquinas IN, pares OUT (complemento de Atrás)
       traceEdge(pts, holes, {
         x0: 0, y0: H, x1: 0, y1: 0, t, desiredTab: tab,
         cornerOut: false, evenOut: true, startInset: closed ? t : 0, endInset: t,
@@ -513,7 +536,7 @@
     scene = new THREE.Scene();
     scene.background = new THREE.Color(0x89B4F8);
 
-    camera = new THREE.PerspectiveCamera(32, width / height, 0.1, 10000);
+    camera = new THREE.PerspectiveCamera(32, width / height, 0.1, 20000);
 
     renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
     renderer.setSize(width, height);
@@ -526,11 +549,9 @@
     controls.dampingFactor = 0.08;
     controls.rotateSpeed = 0.75;
     controls.zoomSpeed = 0.9;
-    controls.minDistance = 40;
-    controls.maxDistance = 4000;
+    controls.minDistance = 20;
+    controls.maxDistance = 12000;
 
-    // Iluminación calibrada para igualar el tono amarillo cálido de la captura:
-    // Tapa clara (#FAD96E), frente-izq más ocre (#E3A61E), frente-der medio (#EDB830)
     const ambient = new THREE.AmbientLight(0xffffff, 0.68);
     scene.add(ambient);
 
@@ -563,9 +584,8 @@
 
   function resetCamera() {
     const { outerW, outerH, outerD } = getComputedDims();
-    const maxDim = Math.max(outerW, outerH, outerD, 100);
+    const maxDim = Math.max(outerW, outerH, outerD, 50);
     const dist = maxDim * 2.55;
-    // Ángulo 3/4 clásico exactamente igual a la captura
     camera.position.set(dist * 0.62, dist * 0.44, dist * 0.78);
     controls.target.set(0, 0, 0);
     controls.update();
@@ -589,10 +609,9 @@
     clearBoxGroup();
 
     const { outerW, outerH, outerD, innerW, innerH, innerD, t } = getComputedDims();
-    const panels = buildPanels();
+    const panels = buildPanels(false);
     const explodeOffset = state.exploded ? Math.max(outerW, outerH, outerD) * 0.16 : 0;
 
-    // Material amarillo cálido mate con polygonOffset para evitar z-fighting con aristas negras
     const panelMaterial = new THREE.MeshLambertMaterial({
       color: 0xEAB22B,
       polygonOffset: true,
@@ -614,7 +633,6 @@
       }
       shape.closePath();
 
-      // Perforaciones circulares (Ranura en T)
       for (const h of p.holes) {
         const holePath = new THREE.Path();
         holePath.absarc(h.cx, h.cy, h.r, 0, Math.PI * 2, true);
@@ -627,7 +645,6 @@
         curveSegments: 16,
       });
 
-      // Centrar en el marco del panel
       geo.translate(-p.frameW / 2, -p.frameH / 2, -t / 2);
 
       const mesh = new THREE.Mesh(geo, panelMaterial);
@@ -650,10 +667,11 @@
       hasInitialCamera = true;
     }
 
-    // Actualizar HUD de dimensiones
-    const u = state.units === 'in' ? 'in' : 'mm';
+    const u = state.units;
     dom.hudOuter.textContent = `Ext: ${fmt(outerW)} × ${fmt(outerH)} × ${fmt(outerD)} ${u}`;
     dom.hudInner.textContent = `Int: ${fmt(innerW)} × ${fmt(innerH)} × ${fmt(innerD)} ${u}`;
+
+    saveConfig();
   }
 
   function animate() {
@@ -663,16 +681,87 @@
   }
 
   // ==========================================================================
-  // 6. GENERADOR DE PLANOS 2D (SVG, DXF AUTOCAD R12, PDF)
+  // 6. COTIZACIÓN POR WHATSAPP (CON TODOS LOS PARÁMETROS GUARDADOS)
   // ==========================================================================
+  function getJointLabel() {
+    if (state.jointType === 'flat') return 'Plano';
+    if (state.jointType === 'finger') return 'Dedo (encastre)';
+    return 'Ranura en T';
+  }
 
-  /**
-   * Calcula el bounding box real de un panel y distribuye los 5 o 6 paneles en grilla 3x2.
-   */
+  function buildWhatsAppMessage() {
+    const dims = getComputedDims();
+    const {
+      outerW, outerH, outerD,
+      innerW, innerH, innerD,
+      t, closed, panelsCount, areaM2, volumeM3,
+    } = dims;
+
+    const u = state.units;
+    const refCode = `#CAJA-${Math.round(outerW)}x${Math.round(outerH)}x${Math.round(outerD)}`;
+    const dimModeLabel = state.dimMode === 'inside' ? 'Interiores' : 'Exteriores';
+    const boxStateLabel = closed ? `Cerrada con tapa (${panelsCount} paneles)` : `Abierta sin tapa (${panelsCount} paneles)`;
+
+    const altOuter = u === 'm'
+      ? `${fmtCm(outerW)} × ${fmtCm(outerH)} × ${fmtCm(outerD)} cm`
+      : `${fmtM(outerW)} × ${fmtM(outerH)} × ${fmtM(outerD)} m`;
+    const altInner = u === 'm'
+      ? `${fmtCm(innerW)} × ${fmtCm(innerH)} × ${fmtCm(innerD)} cm`
+      : `${fmtM(innerW)} × ${fmtM(innerH)} × ${fmtM(innerD)} m`;
+
+    const lines = [
+      `Hola! Quiero cotizar esta caja armada en el configurador 3D:`,
+      ``,
+      `*Referencia:* ${refCode}`,
+      `*Unidad seleccionada:* ${u === 'm' ? 'Metros (m)' : 'Centímetros (cm)'}`,
+      `*Dimensiones basadas en:* ${dimModeLabel}`,
+      `*Medidas exteriores:* ${fmt(outerW)} × ${fmt(outerH)} × ${fmt(outerD)} ${u} (${altOuter})`,
+      `*Medidas interiores:* ${fmt(innerW)} × ${fmt(innerH)} × ${fmt(innerD)} ${u} (${altInner})`,
+      `*Espesor del material:* ${fmt(t, u === 'm' ? 3 : 1)} ${u}${u === 'm' ? ` (${fmtCm(t)} cm)` : ''}`,
+      `*Tipo de caja:* ${boxStateLabel}`,
+      `*Tipo de unión:* ${getJointLabel()}`,
+    ];
+
+    if (state.jointType === 'finger' || state.jointType === 'tslot') {
+      lines.push(`*Tamaño de pestaña:* ${fmt(state.tabSizeCm)} ${u}${u === 'm' ? ` (${fmtCm(state.tabSizeCm)} cm)` : ''}`);
+    }
+
+    if (state.jointType === 'tslot') {
+      const decSmall = u === 'm' ? 3 : 1;
+      lines.push(
+        `*Parámetros Ranura en T:* Tornillo Ø ${fmt(state.boltDiaCm, decSmall)} × ${fmt(state.boltLenCm, decSmall)} ${u} | Tuerca ${fmt(state.nutWidthCm, decSmall)} × ${fmt(state.nutThickCm, decSmall)} ${u}`
+      );
+    }
+
+    if (state.kerfCm > 0) {
+      lines.push(`*Compensación Kerf:* ${fmt(state.kerfCm, 2)} ${u}`);
+    }
+
+    lines.push(
+      `*Superficie estimada de material:* ${areaM2.toFixed(2)} m²`,
+      `*Volumen interior:* ${volumeM3.toFixed(3)} m³`,
+      ``,
+      `¿Podrían enviarme el presupuesto y plazo de entrega?`
+    );
+
+    return lines.join('\n');
+  }
+
+  function openWhatsAppQuote() {
+    saveConfig();
+    const message = buildWhatsAppMessage();
+    const cleanPhone = WHATSAPP_PHONE.replace(/\D/g, '');
+    const url = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`;
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }
+
+  // ==========================================================================
+  // 7. GENERADOR DE PLANOS 2D (SVG, DXF AUTOCAD R12, PDF)
+  // ==========================================================================
   function layoutPanels2D() {
     const panels = buildPanels(true);
-    const gap = 12; // mm entre piezas
-    const margin = 12;
+    const gap = Math.max(4, Math.min(20, state.thicknessCm * 2));
+    const margin = gap;
 
     const boxes = panels.map((p) => {
       let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -690,7 +779,6 @@
       };
     });
 
-    // Distribuir en 2 filas de hasta 3 paneles
     const row1 = boxes.slice(0, 3);
     const row2 = boxes.slice(3);
 
@@ -722,8 +810,8 @@
   function generateSVGString() {
     const { placed, totalW, totalH } = layoutPanels2D();
     const strokeColor = state.lineColor || '#000000';
-    const strokeW = Math.max(0.25, Math.min(totalW, totalH) * 0.0018).toFixed(2);
-    const fontSize = Math.max(7, Math.min(totalW, totalH) * 0.022).toFixed(1);
+    const strokeW = Math.max(0.25, Math.min(totalW, totalH) * 0.0022).toFixed(2);
+    const fontSize = Math.max(6, Math.min(totalW, totalH) * 0.022).toFixed(1);
 
     let body = '';
     for (const item of placed) {
@@ -743,8 +831,8 @@
         const cx = (boxX + w / 2).toFixed(2);
         const cy = (boxY + h / 2).toFixed(2);
         const dimLabel = `${fmt(w)}×${fmt(h)} ${state.units}`;
-        body += `    <text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="middle" font-family="Montserrat, Arial, sans-serif" font-size="${fontSize}" font-weight="700" fill="#1E293B">${panel.name.toUpperCase()}</text>\n`;
-        body += `    <text x="${cx}" y="${(Number(cy) + Number(fontSize) * 1.25).toFixed(2)}" text-anchor="middle" dominant-baseline="middle" font-family="monospace" font-size="${(Number(fontSize) * 0.72).toFixed(1)}" fill="#475569">${dimLabel}</text>\n`;
+        body += `    <text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="middle" font-family="Montserrat, Arial, sans-serif" font-size="${fontSize}" font-weight="700" fill="#000000">${panel.name.toUpperCase()}</text>\n`;
+        body += `    <text x="${cx}" y="${(Number(cy) + Number(fontSize) * 1.25).toFixed(2)}" text-anchor="middle" dominant-baseline="middle" font-family="monospace" font-size="${(Number(fontSize) * 0.72).toFixed(1)}" fill="#333333">${dimLabel}</text>\n`;
       }
 
       body += `  </g>\n`;
@@ -752,18 +840,19 @@
 
     return [
       `<?xml version="1.0" encoding="UTF-8"?>`,
-      `<svg xmlns="http://www.w3.org/2000/svg" width="${totalW.toFixed(2)}mm" height="${totalH.toFixed(2)}mm" viewBox="0 0 ${totalW.toFixed(2)} ${totalH.toFixed(2)}">`,
-      `  <!-- Generador de Cajas 3D | Kerf: ${state.kerfMm}mm | Unión: ${state.jointType} -->`,
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${totalW.toFixed(2)}cm" height="${totalH.toFixed(2)}cm" viewBox="0 0 ${totalW.toFixed(2)} ${totalH.toFixed(2)}">`,
+      `  <!-- Generador de Cajas 3D | Unidad interna: cm | Kerf: ${state.kerfCm}cm | Unión: ${state.jointType} -->`,
       body + `</svg>`,
     ].join('\n');
   }
 
   function generateDXFString() {
     const { placed, totalH } = layoutPanels2D();
+    // $INSUNITS = 5 (centímetros)
     const lines = [
       '0', 'SECTION',
       '2', 'HEADER',
-      '9', '$INSUNITS', '70', '4', // 4 = milímetros
+      '9', '$INSUNITS', '70', '5',
       '0', 'ENDSEC',
       '0', 'SECTION',
       '2', 'ENTITIES',
@@ -816,7 +905,7 @@
 
   function getFileBaseName() {
     const { outerW, outerH, outerD, t } = getComputedDims();
-    return `caja_${Math.round(outerW)}x${Math.round(outerH)}x${Math.round(outerD)}_t${t}mm_${state.jointType}`;
+    return `caja_${Math.round(outerW)}x${Math.round(outerH)}x${Math.round(outerD)}cm_e${t}_${state.jointType}`;
   }
 
   function downloadPDF() {
@@ -830,8 +919,7 @@
     const { outerW, outerH, outerD, innerW, innerH, innerD, t, closed } = getComputedDims();
     const { placed, totalW, totalH } = layoutPanels2D();
 
-    // Encabezado técnico
-    doc.setFillColor(14, 23, 40);
+    doc.setFillColor(0, 0, 0);
     doc.rect(0, 0, 297, 22, 'F');
     doc.setTextColor(255, 255, 255);
     doc.setFont('helvetica', 'bold');
@@ -840,16 +928,14 @@
 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.5);
-    const jointLabel = state.jointType === 'flat' ? 'PLANO' : state.jointType === 'finger' ? 'DEDO' : 'RANURA EN T';
     doc.text(
-      `Exterior: ${fmt(outerW)} x ${fmt(outerH)} x ${fmt(outerD)} ${state.units}  |  Interior: ${fmt(innerW)} x ${fmt(innerH)} x ${fmt(innerD)} ${state.units}  |  Espesor: ${fmt(t)} ${state.units}  |  ${closed ? 'CERRADA (6 piezas)' : 'ABIERTA (5 piezas)'}  |  Unión: ${jointLabel}`,
+      `Exterior: ${fmt(outerW)} x ${fmt(outerH)} x ${fmt(outerD)} ${state.units}  |  Interior: ${fmt(innerW)} x ${fmt(innerH)} x ${fmt(innerD)} ${state.units}  |  Espesor: ${fmt(t, state.units === 'm' ? 3 : 1)} ${state.units}  |  ${closed ? 'CERRADA (6 piezas)' : 'ABIERTA (5 piezas)'}  |  Unión: ${getJointLabel().toUpperCase()}`,
       12, 17
     );
 
-    // Escalar plano al área imprimible (273 x 170 mm)
     const availW = 273;
     const availH = 168;
-    const scale = Math.min(availW / totalW, availH / totalH, 1);
+    const scale = Math.min(availW / totalW, availH / totalH);
     const offsetX = 12 + (availW - totalW * scale) / 2;
     const offsetY = 28 + (availH - totalH * scale) / 2;
 
@@ -877,11 +963,11 @@
         );
       }
       if (state.showLabels) {
-        doc.setTextColor(30, 41, 59);
+        doc.setTextColor(0, 0, 0);
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(8);
         doc.text(
-          `${panel.name.toUpperCase()} (${fmt(w)}x${fmt(h)})`,
+          `${panel.name.toUpperCase()} (${fmt(w)}x${fmt(h)} ${state.units})`,
           offsetX + (boxX + w / 2) * scale,
           offsetY + (boxY + h / 2) * scale,
           { align: 'center' }
@@ -889,9 +975,9 @@
       }
     }
 
-    doc.setTextColor(100, 116, 139);
+    doc.setTextColor(80, 80, 80);
     doc.setFontSize(7.5);
-    doc.text(`Escala en hoja: ${(scale * 100).toFixed(1)}%  —  Para corte láser 1:1 exacto utilizar el archivo SVG o DXF.`, 12, 203);
+    doc.text(`Plano técnico proporcional. Para corte CNC/láser utilizar el archivo SVG o DXF.`, 12, 203);
 
     doc.save(`${getFileBaseName()}.pdf`);
   }
@@ -901,64 +987,112 @@
     const u = state.units;
     const count = closed ? 6 : 5;
     dom.modalSpecsSubtitle.textContent =
-      `Exterior: ${fmt(outerW)} × ${fmt(outerH)} × ${fmt(outerD)} ${u}  •  Espesor: ${fmt(t)} ${u}  •  ${count} paneles`;
+      `Exterior: ${fmt(outerW)} × ${fmt(outerH)} × ${fmt(outerD)} ${u}  •  Espesor: ${fmt(t, u === 'm' ? 3 : 1)} ${u}  •  ${count} paneles`;
     dom.planPreviewWrap.innerHTML = generateSVGString();
   }
 
   // ==========================================================================
-  // 7. SINCRONIZACIÓN DE UI Y EVENTOS
+  // 8. SINCRONIZACIÓN DE UI Y EVENTOS
   // ==========================================================================
+  function syncSegmentedButtons() {
+    const activeMap = {
+      units: state.units,
+      dimMode: state.dimMode,
+      boxState: state.boxState,
+      jointType: state.jointType,
+      showLabels: state.showLabels ? 'yes' : 'no',
+    };
+    document.querySelectorAll('.seg-btn').forEach((btn) => {
+      const expected = activeMap[btn.dataset.group];
+      if (expected !== undefined) {
+        btn.classList.toggle('active', btn.dataset.value === expected);
+      }
+    });
+  }
+
+  function syncThicknessOptions() {
+    const isMeters = state.units === 'm';
+    const opts = dom.selectThickness.options;
+    if (!opts) return;
+
+    for (let i = 0; i < opts.length; i++) {
+      const opt = opts[i];
+      if (opt.value === 'custom') continue;
+      const cmVal = parseFloat(opt.value);
+      if (isNaN(cmVal)) continue;
+      if (isMeters) {
+        opt.textContent = `${fmtM(cmVal, 3)} m (${fmtCm(cmVal)} cm)`;
+      } else {
+        opt.textContent = cmVal < 1 ? `${fmtCm(cmVal)} cm (${cmVal * 10} mm)` : `${fmtCm(cmVal)} cm`;
+      }
+    }
+
+    const matchedPreset = THICKNESS_PRESETS_CM.find((v) => Math.abs(v - state.thicknessCm) < 1e-3);
+    dom.selectThickness.value = matchedPreset !== undefined ? String(matchedPreset) : 'custom';
+  }
+
   function syncInputsFromState() {
-    const isInch = state.units === 'in';
-    const step = isInch ? 0.1 : 1;
-    const minVal = isInch ? 1 : 20;
-    const maxVal = isInch ? 80 : 2000;
-    const sliderMin = isInch ? 1.5 : 30;
-    const sliderMax = isInch ? 24 : 600;
+    const isMeters = state.units === 'm';
+    const u = isMeters ? 'm' : 'cm';
+    const step = isMeters ? 0.05 : 1;
+    const minVal = isMeters ? 0.05 : 5;
+    const maxVal = isMeters ? 50 : 5000;
+    const sliderMin = isMeters ? 0.1 : 10;
+    const sliderMax = isMeters ? 10 : 1000;
 
     document.querySelectorAll('[data-unit-label]').forEach((el) => {
-      el.textContent = isInch ? 'pulg' : 'mm';
+      el.textContent = u;
     });
 
     const pairs = [
-      [dom.inputWidth, dom.sliderWidth, state.widthMm],
-      [dom.inputHeight, dom.sliderHeight, state.heightMm],
-      [dom.inputDepth, dom.sliderDepth, state.depthMm],
+      [dom.inputWidth, dom.sliderWidth, state.widthCm],
+      [dom.inputHeight, dom.sliderHeight, state.heightCm],
+      [dom.inputDepth, dom.sliderDepth, state.depthCm],
     ];
 
-    for (const [inp, sld, mm] of pairs) {
+    for (const [inp, sld, cm] of pairs) {
       inp.step = step;
       inp.min = minVal;
       inp.max = maxVal;
-      inp.value = fmt(mm);
+      inp.value = fmt(cm);
 
       sld.step = step;
       sld.min = sliderMin;
       sld.max = sliderMax;
-      sld.value = Math.min(sliderMax, Math.max(sliderMin, toDisplay(mm))).toFixed(isInch ? 1 : 0);
+      sld.value = Math.min(sliderMax, Math.max(sliderMin, toDisplay(cm))).toFixed(isMeters ? 2 : 0);
     }
 
-    dom.inputThickness.step = isInch ? 0.02 : 0.5;
-    dom.inputThickness.value = fmt(state.thicknessMm, isInch ? 2 : 1);
+    syncThicknessOptions();
+    dom.inputThickness.min = isMeters ? 0.002 : 0.2;
+    dom.inputThickness.max = isMeters ? 0.5 : 50;
+    dom.inputThickness.step = isMeters ? 0.005 : 0.5;
+    dom.inputThickness.value = fmt(state.thicknessCm, isMeters ? 3 : 1);
 
-    dom.sliderTabSize.min = isInch ? 0.25 : 6;
-    dom.sliderTabSize.max = isInch ? 2.5 : 60;
-    dom.sliderTabSize.step = isInch ? 0.05 : 1;
-    dom.sliderTabSize.value = toDisplay(state.tabSizeMm).toFixed(isInch ? 2 : 0);
-    dom.tabSizeReadout.textContent = `${fmt(state.tabSizeMm)} ${isInch ? 'pulg' : 'mm'}`;
+    dom.sliderTabSize.min = isMeters ? 0.06 : 6;
+    dom.sliderTabSize.max = isMeters ? 0.8 : 80;
+    dom.sliderTabSize.step = isMeters ? 0.01 : 1;
+    dom.sliderTabSize.value = toDisplay(state.tabSizeCm).toFixed(isMeters ? 2 : 0);
+    dom.tabSizeReadout.textContent = `${fmt(state.tabSizeCm)} ${u}`;
 
-    dom.inputBoltDia.value = fmt(state.boltDiaMm, isInch ? 2 : 1);
-    dom.inputBoltLen.value = fmt(state.boltLenMm, isInch ? 2 : 1);
-    dom.inputNutWidth.value = fmt(state.nutWidthMm, isInch ? 2 : 1);
-    dom.inputNutThick.value = fmt(state.nutThickMm, isInch ? 2 : 1);
+    dom.inputBoltDia.step = isMeters ? 0.005 : 0.5;
+    dom.inputBoltLen.step = isMeters ? 0.01 : 1;
+    dom.inputNutWidth.step = isMeters ? 0.005 : 0.5;
+    dom.inputNutThick.step = isMeters ? 0.005 : 0.5;
+    dom.inputBoltDia.value = fmt(state.boltDiaCm, isMeters ? 3 : 1);
+    dom.inputBoltLen.value = fmt(state.boltLenCm, isMeters ? 2 : 1);
+    dom.inputNutWidth.value = fmt(state.nutWidthCm, isMeters ? 3 : 1);
+    dom.inputNutThick.value = fmt(state.nutThickCm, isMeters ? 3 : 1);
 
-    // Mostrar u ocultar paneles condicionales según el tipo de unión
+    dom.inputKerf.step = isMeters ? 0.001 : 0.05;
+    dom.inputKerf.value = fmt(state.kerfCm, isMeters ? 3 : 2);
+
+    syncSegmentedButtons();
+
     dom.fingerOptionsPanel.classList.toggle('hidden', state.jointType === 'flat');
     dom.tslotOptionsPanel.classList.toggle('hidden', state.jointType !== 'tslot');
   }
 
   function bindEvents() {
-    // Controles segmentados (Unidades, Exterior/Interior, Abierto/Cerrado, Plano/Dedo/Ranura, Etiquetas)
     document.querySelectorAll('.seg-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         const group = btn.dataset.group;
@@ -991,12 +1125,11 @@
       });
     });
 
-    // Helper para enlazar número + slider
     const bindDimPair = (inputEl, sliderEl, prop) => {
       const updateFromVal = (raw) => {
         const num = parseFloat(raw);
         if (isNaN(num) || num <= 0) return;
-        state[prop] = Math.max(15, Math.min(2500, fromDisplay(num)));
+        state[prop] = Math.max(5, Math.min(5000, fromDisplay(num)));
         rebuildBox3D();
       };
 
@@ -1012,15 +1145,14 @@
       });
     };
 
-    bindDimPair(dom.inputWidth, dom.sliderWidth, 'widthMm');
-    bindDimPair(dom.inputHeight, dom.sliderHeight, 'heightMm');
-    bindDimPair(dom.inputDepth, dom.sliderDepth, 'depthMm');
+    bindDimPair(dom.inputWidth, dom.sliderWidth, 'widthCm');
+    bindDimPair(dom.inputHeight, dom.sliderHeight, 'heightCm');
+    bindDimPair(dom.inputDepth, dom.sliderDepth, 'depthCm');
 
-    // Espesor del material
     dom.selectThickness.addEventListener('change', () => {
       if (dom.selectThickness.value !== 'custom') {
-        state.thicknessMm = parseFloat(dom.selectThickness.value);
-        dom.inputThickness.value = fmt(state.thicknessMm, state.units === 'in' ? 2 : 1);
+        state.thicknessCm = parseFloat(dom.selectThickness.value);
+        dom.inputThickness.value = fmt(state.thicknessCm, state.units === 'm' ? 3 : 1);
         rebuildBox3D();
       }
     });
@@ -1028,35 +1160,32 @@
     dom.inputThickness.addEventListener('input', () => {
       const val = parseFloat(dom.inputThickness.value);
       if (isNaN(val) || val <= 0) return;
-      state.thicknessMm = Math.max(1, Math.min(50, fromDisplay(val)));
+      state.thicknessCm = Math.max(0.2, Math.min(50, fromDisplay(val)));
       dom.selectThickness.value = 'custom';
       rebuildBox3D();
     });
 
-    // Tamaño de pestaña (DEDO / RANURA EN T)
     dom.sliderTabSize.addEventListener('input', () => {
       const val = parseFloat(dom.sliderTabSize.value);
       if (isNaN(val)) return;
-      state.tabSizeMm = Math.max(5, fromDisplay(val));
-      dom.tabSizeReadout.textContent = `${fmt(state.tabSizeMm)} ${state.units === 'in' ? 'pulg' : 'mm'}`;
+      state.tabSizeCm = Math.max(4, fromDisplay(val));
+      dom.tabSizeReadout.textContent = `${fmt(state.tabSizeCm)} ${state.units}`;
       rebuildBox3D();
     });
 
-    // Parámetros de Ranura en T
-    const bindMini = (el, prop, minMm) => {
+    const bindMini = (el, prop, minCm) => {
       el.addEventListener('input', () => {
         const val = parseFloat(el.value);
         if (isNaN(val) || val <= 0) return;
-        state[prop] = Math.max(minMm, fromDisplay(val));
+        state[prop] = Math.max(minCm, fromDisplay(val));
         rebuildBox3D();
       });
     };
-    bindMini(dom.inputBoltDia, 'boltDiaMm', 1.5);
-    bindMini(dom.inputBoltLen, 'boltLenMm', 6);
-    bindMini(dom.inputNutWidth, 'nutWidthMm', 3);
-    bindMini(dom.inputNutThick, 'nutThickMm', 1);
+    bindMini(dom.inputBoltDia, 'boltDiaCm', 0.5);
+    bindMini(dom.inputBoltLen, 'boltLenCm', 3);
+    bindMini(dom.inputNutWidth, 'nutWidthCm', 1);
+    bindMini(dom.inputNutThick, 'nutThickCm', 0.5);
 
-    // Controles del viewport 3D
     dom.btnExplode.addEventListener('click', () => {
       state.exploded = !state.exploded;
       dom.btnExplode.classList.toggle('active', state.exploded);
@@ -1066,6 +1195,10 @@
     dom.btnResetCam.addEventListener('click', () => {
       resetCamera();
     });
+
+    // Botones de WhatsApp (barra lateral y modal)
+    dom.btnSendWhatsApp.addEventListener('click', openWhatsAppQuote);
+    dom.btnModalWhatsApp.addEventListener('click', openWhatsAppQuote);
 
     // Modal de descarga
     dom.btnOpenDownload.addEventListener('click', () => {
@@ -1091,7 +1224,8 @@
 
     dom.inputKerf.addEventListener('input', () => {
       const v = parseFloat(dom.inputKerf.value);
-      state.kerfMm = isNaN(v) ? 0 : Math.max(0, fromDisplay(v));
+      state.kerfCm = isNaN(v) ? 0 : Math.max(0, fromDisplay(v));
+      saveConfig();
       renderPlanModalPreview();
     });
 
@@ -1114,8 +1248,9 @@
   }
 
   // ==========================================================================
-  // 8. INICIALIZACIÓN
+  // 9. INICIALIZACIÓN
   // ==========================================================================
+  loadSavedConfig();
   initThree();
   syncInputsFromState();
   bindEvents();
